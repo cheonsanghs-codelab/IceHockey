@@ -56,3 +56,6 @@ Node.js 24로 node tools/check.cjs 및 npm --prefix server test를 사용했습�
 운영실 → 경기 설정 → 싱글플레이 (1vs1 · AI) → 설정 적용 후 대기자 한 명을 청팀에 배정합니다. 홍팀은 AI 한 명입니다. 자동 시작은 참가자 준비 시, 관리자 시작은 운영자가 경기 시작을 누를 때 시작합니다. 참가자는 온라인 연결을 유지하세요. 기록과 CSV에 저장되며 공개 순위에서는 제외합니다.
 
 Record Manager 버전에서 업데이트할 때 public/admin.html, public/admin.js, public/engine.js, public/view.js, public/network.js, server/src/server.js를 교체하고 재배포하세요. 기존 wrangler.jsonc를 유지하세요.
+
+## 싱글 설정 수정본
+이전 Solo 1vs1 버전에서는 public/admin.js와 server/src/server.js를 같은 커밋으로 교체하세요. 이전 버전과 설정 전송 방식이 다릅니다. 배포 완료 후 운영실에서 Ctrl+Shift+R을 누르세요.

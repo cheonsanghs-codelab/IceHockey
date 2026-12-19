@@ -54,8 +54,12 @@ function act(r,b,admin,now){
  }else if(op==='setup'){
  if(g.mode!=='lobby'||r.seats.some(Boolean))return '빈 대기실에서 변경할 수 있습니다.'
  if(!Number.isInteger(b.time)||b.time<10||b.time>600)return '경기 시간은 10~600초입니다.'
- if([b.solo,b.one,b.coop].some(x=>x!==undefined&&typeof x!=='boolean')||[b.solo,b.one,b.coop].filter(Boolean).length>1)return '경기 모드를 확인하세요.'
- r.solo=!!b.solo;r.one=r.solo||!!b.one;r.time=b.time;r.coop=!!b.coop;r.rank=!r.solo&&!r.coop&&!!b.rank;r.auto=!!b.auto;reset(r)
+ if(!['solo','one','coop','duel'].includes(b.variant)||['one','coop','solo'].some(k=>k in b))
+  return '경기 모드를 확인할 수 없습니다. 운영실을 강력 새로고침하세요.'
+ r.solo=b.variant==='solo'
+ r.one=r.solo||b.variant==='one'
+ r.coop=b.variant==='coop'
+ r.time=b.time;r.rank=!r.solo&&!r.coop&&!!b.rank;r.auto=!!b.auto;reset(r)
  }
  else if(op==='next'&&!live(g)){reset(r)}
  else if(op==='kick'&&Number.isInteger(b.i)&&r.seats[b.i]&&!live(g)){
@@ -105,7 +109,7 @@ function report(r,admin,b,now){
  return {me,waiting:!!w,name:w?.name}
  }
  const info=x=>({uid:x.uid,name:x.name,last4:x.last4,online:onlineAt(x,now)})
- return {supportsOne:true,g:r.g,me,time:r.time,auto:r.auto,rank:r.rank,
+ return {variant:r.solo?'solo':r.one?'one':r.coop?'coop':'duel',g:r.g,me,time:r.time,auto:r.auto,rank:r.rank,
  seats:r.seats.map(s=>s?{online:onlineAt(s,now),ready:s.ready,...(admin?info(s):{})}:null),
  ...(admin?{list:r.waiting.map(info)}:{})}
 }

@@ -1,5 +1,5 @@
 let waitHTML='',namesSig=''
-let supportsOne=false,lastResult=''
+let modeProtocol=false,lastResult=''
 const $=id=>document.getElementById(id),phase={lobby:'접수 중',count:'시작 카운트다운',play:'진행 중',paused:'일시정지',disconnect:'재접속 대기',goal:'득점',end:'경기 종료'}
 let key='',records=[],prev='',queue=[],running=false,timer,sig='',seatHTML=''
 const msg=t=>$('msg').textContent=t
@@ -82,7 +82,8 @@ $('history').onclick=e=>{
  if(record)removeRecords(record)
 }
 function render(d){
- supportsOne=!!d.supportsOne
+ modeProtocol=['solo','one','coop','duel'].includes(d.variant)
+ if(!modeProtocol)msg('서버 버전이 다릅니다. 운영실과 서버를 함께 업데이트하세요.')
  const {g,seats}=d,n=seats.filter(s=>s?.online).length,full=n===seats.length,lobby=g.mode==='lobby',end=g.mode==='end',active=!lobby&&!end
  const t=Math.ceil(g.t)
  for(let [k,v] of Object.entries({blue:g.n[0],red:g.n[1],b:g.s[0],r:g.s[1],clock:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),phase:phase[g.mode],kind:(g.solo?'싱글플레이 (1vs1 · AI)':g.one?'2인 멀티 (1vs1)':g.coop?'청팀 2인 협동':'4인 멀티 (2vs2)')+' · '+(d.rank?'정식':'연습'),state:g.id?'경기 #'+g.id:'대기실',count:n+' / '+seats.length+'명 접속',hint:g.solo?(d.auto?'청팀 한 명이 준비하면 AI와 경기가 시작됩니다.':'청팀 한 명을 배정한 후 경기 시작을 누르세요.'):d.auto?'모두 준비하면 자동 시작합니다. 인원이 차면 준비 전에도 직접 시작할 수 있습니다.':'참가자가 모두 접속하면 운영자가 시작할 수 있습니다.'}))$(k).textContent=v
@@ -105,10 +106,10 @@ function render(d){
  let st=g.names.map((v,i)=>'<div><b style="color:'+(team(i)==='청팀'?'#7bbaff':'#ff8794')+'">'+team(i)+'</b>'+(v||'빈 자리')+(seats[i]?.last4?' · '+seats[i].last4:'')+'<span>'+(i>=seats.length?'AI':!seats[i]?'대기':!seats[i].online?'연결 끊김':seats[i].ready?'준비 완료':'접속')+'</span>'+(seats[i]&&!active?'<button data-seat="'+i+'">'+(lobby?'배정 취소':'퇴장')+'</button>':'')+'</div>').join('')
  if(st!==seatHTML){$('seats').innerHTML=st;seatHTML=st}
  for(let [k,v] of Object.entries({start:lobby&&full,pause:['count','goal','play'].includes(g.mode),resume:['paused','disconnect'].includes(g.mode)&&full,finish:active,void:active,next:!active}))$(k).disabled=!v
- const config=[g.solo,g.one,g.coop,d.time,d.rank,d.auto].join()
- if(sig!==config){$('mode').value=g.solo?'solo':g.one?'one':g.coop?'coop':'duel';$('time').value=d.time;$('rank').value=d.rank?'yes':'no';$('auto').value=d.auto?'yes':'no';sig=config}
+ const config=[d.variant,d.time,d.rank,d.auto].join()
+ if(sig!==config){$('mode').value=d.variant||'';$('time').value=d.time;$('rank').value=d.rank?'yes':'no';$('auto').value=d.auto?'yes':'no';sig=config}
  const occupied=!lobby||seats.some(Boolean)
- const locked=occupied
+ const locked=occupied||!modeProtocol
  for(let f of $('settings').elements)f.disabled=locked
  $('rank').disabled=locked||['solo','coop'].includes($('mode').value)
  if(!prev||end&&lastResult!==g.status)historyList().catch(()=>msg('기록을 불러오지 못했습니다.'))
@@ -125,7 +126,12 @@ async function run(){
  if(d.error){msg(d.error);return}
  $('auth').hidden=true;$('desk').hidden=$('logout').hidden=false
  $('status').textContent='서버 연결됨 · '+Math.round(performance.now()-start)+' ms'
- if(job.op!=='poll')msg('처리 완료')
+ if(job.op==='setup'){
+  sig=''
+  if(d.variant!==job.variant||job.variant==='solo'&&(!d.g.solo||d.seats.length!==1||d.g.a.length!==2)){
+   msg('선택한 모드와 서버 응답이 다릅니다. 운영실과 서버를 함께 업데이트하세요.')
+  }else msg('경기 설정을 적용했습니다.')
+ }else if(job.op!=='poll')msg('처리 완료')
  render(d);ms=2500
  }catch(e){$('status').textContent='다시 연결 중';msg(e.message);$('loginErr').textContent=e.message}
  finally{running=false;if(key)timer=setTimeout(run,queue.length?0:ms)}
@@ -134,7 +140,12 @@ function action(op,extras={}){queue.push({op,...extras});clearTimeout(timer);run
 $('auth').onsubmit=e=>{e.preventDefault();key=$('pass').value.trim();$('pass').value='';run()}
 $('logout').onclick=()=>location.reload()
 $('mode').onchange=()=>{$('rank').disabled=['solo','coop'].includes($('mode').value);if($('rank').disabled)$('rank').value='no'}
-$('settings').onsubmit=e=>{e.preventDefault();if($('mode').value==='one'&&!supportsOne)return msg('1vs1은 경기 서버 업데이트 후 사용할 수 있습니다.');action('setup',{time:Number($('time').value),one:$('mode').value==='one',coop:$('mode').value==='coop',solo:$('mode').value==='solo',auto:$('auto').value==='yes',rank:$('rank').value==='yes'})}
+$('settings').onsubmit=e=>{
+ e.preventDefault()
+ const variant=$('mode').value
+ if(!modeProtocol||!['solo','one','coop','duel'].includes(variant))return msg('운영실과 서버를 함께 업데이트하세요.')
+ action('setup',{variant,time:Number($('time').value),auto:$('auto').value==='yes',rank:$('rank').value==='yes'})
+}
 for(let op of ['start','pause','resume','finish','void','next'])$(op).onclick=()=>{
  if(['finish','void','next'].includes(op)&&!confirm(({finish:'현재 점수로 경기를 종료할까요?',void:'기록을 순위에서 제외하고 종료할까요?',next:'배정된 참가자를 내보낼까요? 대기 명단은 유지됩니다.'})[op]))return
  action(op)
