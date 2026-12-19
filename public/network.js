@@ -17,7 +17,7 @@ $('gate').onsubmit=async e=>{
  if(!/^01[016789]\d{7,8}$/.test(phone))return warning('휴대전화 번호를 확인하세요.')
  $('register').disabled=true;warning('')
  try{
- const d=await request({op:'register',name:$('name').value,last4:phone.slice(-4)})
+ const d=await request({op:'register',name:$('name').value,phone})
  if(d.error)return warning(d.error)
  $('phone').value=''
  enter(d)

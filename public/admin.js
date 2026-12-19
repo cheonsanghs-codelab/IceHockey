@@ -14,11 +14,20 @@ function map(g){
  for(let a of g.a){let x=a.x/2,y=a.y/2-62;dot(x,y,17,'#092342');dot(x,y,14,a.i<(g.one?1:2)?'#1664e7':'#e53652');c.fillStyle='#fff';c.font='bold 16px system-ui';c.textAlign='center';c.fillText(a.i+1,x,y+6)}
  dot(g.p.x/2,g.p.y/2-62,9,'white');dot(g.p.x/2,g.p.y/2-62,7,'#0a1932')
 }
+function numberText(value){
+ return value?value.replace(/^(01\d)(\d{3,4})(\d{4})$/,'$1-$2-$3'):'미기록'
+}
+function teamRecord(r,i){
+ const team='<b>'+r.n[i]+'</b>'
+ if(!r.members)return team+'<br><small>팀원 미기록</small>'
+ if(r.coop&&i===1)return team+'<br><small>AI</small>'
+ return team+r.members[i].map(m=>'<div class="member">'+m.name+'<span>'+numberText(m.phone)+'</span></div>').join('')
+}
 async function historyList(){
  const res=await fetch('/api/admin/history',{headers:{authorization:'Bearer '+key}})
- if(!res.ok)return
+ if(!res.ok)throw Error('기록 조회 실패')
  records=await res.json()
- $('history').innerHTML=records.length?'<table><tr><th>번호</th><th>청팀</th><th>결과</th><th>홍팀</th><th>기록</th></tr>'+records.map(r=>'<tr><td>'+r.id+'</td><td>'+r.n[0]+'</td><td>'+r.s.join(' : ')+'</td><td>'+r.n[1]+'</td><td>'+r.status+'</td></tr>').join('')+'</table>':'<p>종료된 경기가 없습니다.</p>'
+ $('history').innerHTML=records.length?'<table><tr><th>경기 결과 및 참가자</th></tr>'+records.map(r=>'<tr><td><small>'+new Date(r.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · '+r.status+'</small><details><summary>'+r.n[0]+'　'+r.s.join(' : ')+'　'+r.n[1]+' · 팀원 보기</summary>'+teamRecord(r,0)+teamRecord(r,1)+'<small>경기 #'+r.id+'</small></details></td></tr>').join('')+'</table>':'<p>종료된 경기가 없습니다.</p>'
 }
 function render(d){
  supportsOne=!!d.supportsOne
@@ -91,4 +100,24 @@ $('seats').onclick=e=>{
  if(prev==='lobby')action('unassign',{i})
  else if(confirm('참가자를 퇴장시킬까요?'))action('kick',{i})
 }
-$('export').onclick=async()=>{await historyList();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff경기,종료시각,청팀,청팀득점,홍팀,홍팀득점,상태\n'+records.map(r=>[r.id,new Date(r.at).toISOString(),...r.n.flatMap((n,i)=>["'"+n,r.s[i]]),r.status].join(',')).join('\n')],{type:'text/csv'}));a.download='ice-rush.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function historyCSV(rows){
+ const header=['경기','종료시각(UTC)','청팀','청팀득점','홍팀','홍팀득점','상태']
+ for(const team of ['청팀','홍팀'])for(const i of [1,2])header.push(team+i+' 닉네임',team+i+' 전화번호')
+ const lines=rows.map(r=>{
+  const values=[r.id,new Date(r.at).toISOString(),r.n[0],r.s[0],r.n[1],r.s[1],r.status]
+  for(const i of [0,1])for(const j of [0,1]){
+   const m=r.members?.[i]?.[j]
+   values.push(m?.name??(!r.members?'미기록':r.coop&&i===1?'AI':''),m?numberText(m.phone):'')
+  }
+  return values
+ })
+ const quote=v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"'
+ return '\ufeff'+[header,...lines].map(row=>row.map(quote).join(',')).join('\r\n')
+}
+$('export').onclick=async()=>{
+ if(!confirm('팀원 닉네임과 전화번호 전체가 포함됩니다. CSV를 저장할까요?'))return
+ try{await historyList()}catch{return msg('기록을 불러오지 못해 저장을 취소했습니다.')}
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([historyCSV(records)],{type:'text/csv;charset=utf-8'}))
+ a.download='ice-rush.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}

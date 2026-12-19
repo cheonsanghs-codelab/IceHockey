@@ -78,9 +78,9 @@ function act(r,b,admin,now){
  if(i<0&&op==='register'){
  const name=clean(b.name)
  if(!name||g.names.includes(name)||r.waiting.some(x=>x.name===name))return '중복되지 않는 닉네임을 1~12자로 입력하세요.'
- if(typeof b.last4!=='string'||!/^\d{4}$/.test(b.last4))return '전화번호를 확인하세요.'
+ if(typeof b.phone!=='string'||!/^01[016789]\d{7,8}$/.test(b.phone))return '전화번호를 확인하세요.'
  if(r.waiting.length>=30)return '대기 명단이 가득 찼습니다.'
- r.waiting.push({uid:crypto.randomUUID(),token:b.token,name,last4:b.last4,seen:now,ready:false,seq:-1})
+ r.waiting.push({uid:crypto.randomUUID(),token:b.token,name,phone:b.phone,last4:b.phone.slice(-4),seen:now,ready:false,seq:-1})
  return
  }
  if(i<0)return '좌석이 해제되었습니다.'
@@ -198,7 +198,12 @@ export class Rink {
   const r=this.r,g=r.g,changed=prev!==g.mode
   if(changed&&g.mode==='end'){
    const status=g.invalid?'무효 처리':r.rank?'순위 등록 완료':'연습 경기 · 순위 제외'
-   r.pending={id:g.id,n:g.n,s:g.s,at:now,one:!!g.one,coop:g.coop,rank:r.rank&&!g.invalid,status}
+   // Keep private rosters outside g, which is broadcast to every player.
+   const members=[[],[]]
+   r.seats.forEach((s,i)=>{
+    if(s)members[Math.floor(i/teamSize(g))].push({name:g.names[i],phone:s.phone||null})
+   })
+   r.pending={members,id:g.id,n:g.n,s:g.s,at:now,one:!!g.one,coop:g.coop,rank:r.rank&&!g.invalid,status}
    g.status='결과 저장 중'
    this.store.setAlarm(now+100)
   }

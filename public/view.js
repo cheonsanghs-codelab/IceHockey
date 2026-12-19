@@ -127,7 +127,7 @@ function draw(now){
  prevMode=g.mode
  }
  if(bg?.home!==home){
- sky(home?348:118);if(home){logo();rect(474,244,332,48,navy);txt('1 VS 1    •    2 VS 2',640,278,25)}
+ sky(home?348:118);if(home)logo()
  bg=document.createElement('canvas');bg.width=1280;bg.height=720;bg.home=home;bg.getContext('2d').drawImage($('ice'),0,0)
  }
  ctx.drawImage(bg,0,0)
@@ -135,7 +135,6 @@ function draw(now){
  ctx.save();ctx.translate(0,255);ctx.scale(1280/FIELD.width,2/3);rink();ctx.restore()
  for(let i=0;i<4;i++)player({...g.a[i],x:[338,176,942,1104][i],y:[505,563,505,563][i]+Math.sin(now/300+i)*3},i%2?5:6,false)
  oval(640,525,22,12,navy);oval(640,520,21,9,'#425079')
- txt('1vs1  ·  2vs2  ·  2인 협동',640,698,18,navy)
  }else{
  let target=clamp((a?.x??FIELD.width/2)*.58+p.x*.42-640,0,FIELD.width-1280)
  cam+=(target-cam)*.11

@@ -12,6 +12,9 @@ for(const page of ['index','admin']){
  for(const [,name] of html.matchAll(/<script src="([^"]+)"/g))vm.runInContext(fs.readFileSync('public/'+name,'utf8'),context,{filename:name})
  if(cb)cb(performance.now())
  if(page==='admin'){
+ const rec={id:42,at:0,n:['Blue','Red'],s:[1,2],status:'OK',members:[[{name:'test',phone:'01000001234'}],[]]}
+ context.rec=rec
+ assert(vm.runInContext("historyCSV([rec]).includes('010-0000-1234')&&teamRecord(rec,0).includes('010-0000-1234')&&teamRecord({...rec,members:null},0).includes('미기록')",context))
  els.get('settings').elements=[]
  vm.runInContext("prev='lobby';render({supportsOne:true,g:{mode:'lobby',one:true,t:120,n:['청','홍'],s:[0,0],names:['',''],a:[],p:{x:0,y:0}},seats:[null,null],list:[{uid:'test',name:'test',last4:'1234',online:true}]})",context)
  assert(vm.runInContext("waitHTML.includes('청팀 배정')&&waitHTML.includes('홍팀 배정')",context))
@@ -23,7 +26,7 @@ for(const page of ['index','admin']){
  assert(els.get('who').textContent.includes('홍팀'))
  assert(!html.includes('초대 코드')&&!html.includes('choices'))
  assert(!/✦ CODELAB|소리 켜짐|전체 화면|<footer/.test(html))
- assert(html.includes('href="/admin"'))
+ assert(!html.includes('/admin')&&html.includes('참가자 정보'))
  els.get('guide').click()
  assert(els.get('controls').open)
  els.get('controls').close()
