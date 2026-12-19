@@ -2,8 +2,8 @@ const headers={'cache-control':'no-store','x-content-type-options':'nosniff','re
 const reply=(v,status=200)=>Response.json(v,{status,headers})
 function reset(r){
  const g=r.g=game(r.time,r.one)
- g.mode='lobby';g.coop=r.coop;g.n=['블루 펭귄','레드 폭스'];g.names=r.one?['','']:['','',...(r.coop?['폭스 AI','루비 AI']:['',''])]
- r.seats=Array.from({length:r.coop||r.one?2:4},()=>null)
+ g.mode='lobby';g.solo=!!r.solo;g.coop=r.coop;g.n=['블루 펭귄','레드 폭스'];g.names=r.solo?['','폭스 AI']:r.one?['','']:['','',...(r.coop?['폭스 AI','루비 AI']:['',''])]
+ r.seats=Array.from({length:r.solo?1:r.coop||r.one?2:4},()=>null)
  r.before=null;r.last=Date.now()
 }
 function fresh(){
@@ -15,7 +15,7 @@ const onlineAt=(s,now)=>!!s&&now-s.seen<6500
 function connected(r,now){return r.seats.every(s=>onlineAt(s,now))}
 function start(r,now){
  const old=r.g,g=r.g=game(r.time,r.one)
- Object.assign(g,{coop:r.coop,n:old.n,names:old.names,id:++r.serial})
+ Object.assign(g,{solo:!!r.solo,coop:r.coop,n:old.n,names:old.names,id:++r.serial})
  r.last=now;r.seats.forEach(s=>s.ready=false)
 }
 function resume(r,now){
@@ -28,7 +28,7 @@ function advance(r,now){
  if(!live(g)||['paused','disconnect'].includes(g.mode))return
  if(!connected(r,now)){r.before=g.mode;g.mode='disconnect';return}
  const n=Math.min(390,Math.floor((now-r.last)*.06))
- for(let i=0;i<n;i++)tick(g,r.coop)
+ for(let i=0;i<n;i++)tick(g,r.coop||r.solo)
  r.last+=n*1000/60
 }
 const clean=s=>typeof s==='string'&&/^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9 _-]{1,12}$/.test(s.trim())?s.trim():''
@@ -54,8 +54,8 @@ function act(r,b,admin,now){
  }else if(op==='setup'){
  if(g.mode!=='lobby'||r.seats.some(Boolean))return '빈 대기실에서 변경할 수 있습니다.'
  if(!Number.isInteger(b.time)||b.time<10||b.time>600)return '경기 시간은 10~600초입니다.'
- if(b.one!==undefined&&typeof b.one!=='boolean'||b.one&&b.coop)return '경기 모드를 확인하세요.'
- r.one=!!b.one;r.time=b.time;r.coop=!!b.coop;r.rank=!r.coop&&!!b.rank;r.auto=!!b.auto;reset(r)
+ if([b.solo,b.one,b.coop].some(x=>x!==undefined&&typeof x!=='boolean')||[b.solo,b.one,b.coop].filter(Boolean).length>1)return '경기 모드를 확인하세요.'
+ r.solo=!!b.solo;r.one=r.solo||!!b.one;r.time=b.time;r.coop=!!b.coop;r.rank=!r.solo&&!r.coop&&!!b.rank;r.auto=!!b.auto;reset(r)
  }
  else if(op==='next'&&!live(g)){reset(r)}
  else if(op==='kick'&&Number.isInteger(b.i)&&r.seats[b.i]&&!live(g)){
@@ -203,7 +203,7 @@ export class Rink {
    r.seats.forEach((s,i)=>{
     if(s)members[Math.floor(i/teamSize(g))].push({name:g.names[i],phone:s.phone||null})
    })
-   r.pending={members,id:g.id,n:g.n,s:g.s,at:now,one:!!g.one,coop:g.coop,rank:r.rank&&!g.invalid,status}
+   r.pending={members,solo:!!g.solo,id:g.id,n:g.n,s:g.s,at:now,one:!!g.one,coop:g.coop,rank:r.rank&&!g.invalid,status}
    g.status='결과 저장 중'
    this.store.setAlarm(now+100)
   }

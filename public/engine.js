@@ -34,14 +34,14 @@ function input(g,i,k){
 function ai(g){
  let p=g.p
  for(let a of g.a.slice(g.coop?2:1)){
- let i=a.i,d=i<teamSize(g)?1:-1,own=p.o===i,ally=p.o>=0&&Math.floor(p.o/2)===Math.floor(i/2)
+ let i=a.i,d=i<teamSize(g)?1:-1,own=p.o===i,ally=p.o>=0&&Math.floor(p.o/teamSize(g))===Math.floor(i/teamSize(g))
  let target=p,press=false
  if(own){
  target={x:FIELD.width/2+d*708,y:FIELD.centerY}
  press=true
  if(Math.abs(a.y-FIELD.centerY)<78&&Math.abs(target.x-a.x)<504&&a.c>CHARGE*.61){input(g,i,[d,0,false]);continue}
  }else if(ally)target={x:clamp(p.x+d*220,180,FIELD.width-180),y:p.y>FIELD.centerY?265:535}
- else if(i%2&&dist(g.a[i-1],p)<dist(a,p)-30)target={x:FIELD.width/2-d*532,y:clamp(p.y,310,490)}
+ else if(!g.one&&i%2&&dist(g.a[i-1],p)<dist(a,p)-30)target={x:FIELD.width/2-d*532,y:clamp(p.y,310,490)}
  else press=p.o>=0&&dist(a,p)<133&&!a.cd
  let x=target.x-a.x,y=target.y-a.y
  input(g,i,[Math.abs(x)>10?Math.sign(x):0,Math.abs(y)>10?Math.sign(y):0,press])

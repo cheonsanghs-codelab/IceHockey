@@ -103,7 +103,7 @@ function player(a,scale=4,show=true){
  ctx.translate(6,-5);ctx.rotate(a.swing? (a.swing>.11?.9:-.6):-.18)
  rect(-1,-2,2,8,navy);rect(1,4,5,2,navy);rect(2,4,2,1,white);ctx.restore()
  if(!show)return
- rect(x-36,y-111,72,26,c);txt(g.coop?(a.i<2?'P'+(a.i+1):'AI '+(a.i-1)):'COM'+(a.i+1),x,y-91,18)
+ rect(x-36,y-111,72,26,c);txt(g.solo?(a.i===0?'P1':'AI'):g.coop?(a.i<2?'P'+(a.i+1):'AI '+(a.i-1)):'COM'+(a.i+1),x,y-91,18)
  if(me===a.i){
  for(let j=0;j<5;j++)rect(x-15+3*j,y-132+3*j,30-j*6,3,navy)
  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(a.dy,a.dx));for(let j=0;j<6;j++)rect(51+j*3,-12+j*2,3,24-j*4,navy);ctx.restore()
@@ -119,7 +119,7 @@ function logo(){
 let bg,prevMode='',last=performance.now(),acc=0
 function draw(now){
  let elapsed=Math.min(.2,(now-last)/1000);last=now
- if(online&&!lost&&now-lastSync<180&&!home){acc+=elapsed;while(acc>=1/60){tick(g,g.coop);acc-=1/60}}
+ if(online&&!lost&&now-lastSync<180&&!home){acc+=elapsed;while(acc>=1/60){tick(g,g.coop||g.solo);acc-=1/60}}
 
  let p=g.p,a=g.a[me],sec=Math.ceil(g.t)
  if(prevMode!==g.mode){
@@ -156,7 +156,7 @@ function draw(now){
  let title=lost?'서버 재연결 중':({count:Math.ceil(g.wait),goal:g.n[g.scored]+'  GOAL!',paused:'일시정지',disconnect:'좌석 재접속 대기',lobby:'경기 준비 중',end:tie?'무승부':me<0?g.n[winner]+' 승리':winner===Math.floor(me/teamSize(g))?'승리!':'패배'})[g.mode]
  if(title){
  rect(232,277,816,end?240:130,'#081939ed');txt(title,640,363,58,yellow,766)
- if(end&&online&&window.autoReady)txt('모두 Enter를 누르면 재경기가 시작됩니다',640,553,20,navy)
+ if(end&&online&&window.autoReady)txt(g.solo?'Enter를 누르면 AI와 재경기가 시작됩니다':'모두 Enter를 누르면 재경기가 시작됩니다',640,553,20,navy)
  if(end){txt(g.names.slice(0,teamSize(g)).join(' · ')+'   '+g.s.join(' : ')+'   '+g.names.slice(teamSize(g)).join(' · '),640,430,26,white,780);txt(g.status||'연습 경기 · 순위 미등록',640,480,20)}
  if(g.mode==='goal')for(let i=0;i<80;i++)rect(i*61%1280,(now*.25+i*131)%720,9,14,[white,yellow,red,blue][i%4])
  }

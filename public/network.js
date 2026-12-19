@@ -48,7 +48,7 @@ function renderState(d){
  ready=d.seats[me].ready
  $('panel').hidden=!lobby
  if(lobby){
- $('who').textContent=(me<teamSize(g)?'청팀':'홍팀')+' · '+g.names[me]+'  /  '+g.names.slice(0,d.seats.length).map((name,i)=>(name||'대기 중')+(d.seats[i]?.ready?' ✓':'')).join(' · ')+'  ('+d.seats.filter(s=>s?.ready).length+'/'+d.seats.length+')'
+ $('who').textContent=g.solo?'싱글플레이 1vs1　'+g.names[0]+' vs '+g.names[1]:(me<teamSize(g)?'청팀':'홍팀')+' · '+g.names[me]+'  /  '+g.names.slice(0,d.seats.length).map((name,i)=>(name||'대기 중')+(d.seats[i]?.ready?' ✓':'')).join(' · ')+'  ('+d.seats.filter(s=>s?.ready).length+'/'+d.seats.length+')'
  $('rdy').textContent=ready?'준비 취소':g.mode==='end'?'재경기 준비':'준비 (Enter)'
  $('rdy').hidden=!d.auto&&g.mode==='end'
  }

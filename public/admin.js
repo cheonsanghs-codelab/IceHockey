@@ -20,7 +20,7 @@ function numberText(value){
 function teamRecord(r,i){
  const team='<b>'+r.n[i]+'</b>'
  if(!r.members)return team+'<br><small>팀원 미기록</small>'
- if(r.coop&&i===1)return team+'<br><small>AI</small>'
+ if((r.solo||r.coop)&&i===1)return team+'<br><small>AI</small>'
  return team+r.members[i].map(m=>'<div class="member">'+m.name+'<span>'+numberText(m.phone)+'</span></div>').join('')
 }
 let historyVersion=0,deleting=false
@@ -32,7 +32,7 @@ async function historyList(){
  if(version!==historyVersion)return
  records=latest
  $('clearHistory').disabled=!records.length||deleting
- $('history').innerHTML=records.length?'<table><tr><th>경기 결과 및 참가자</th><th>관리</th></tr>'+records.map(r=>'<tr><td><small>'+new Date(r.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · '+r.status+'</small><details><summary>'+r.n[0]+'　'+r.s.join(' : ')+'　'+r.n[1]+' · 팀원 보기</summary>'+teamRecord(r,0)+teamRecord(r,1)+'<small>경기 #'+r.id+'</small></details></td><td><button class="danger" data-delete="'+r.id+'">삭제</button></td></tr>').join('')+'</table>':'<p>종료된 경기가 없습니다.</p>'
+ $('history').innerHTML=records.length?'<table><tr><th>경기 결과 및 참가자</th><th>관리</th></tr>'+records.map(r=>'<tr><td><small>'+new Date(r.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+(r.solo?' · 싱글 1vs1':'')+' · '+r.status+'</small><details><summary>'+r.n[0]+'　'+r.s.join(' : ')+'　'+r.n[1]+' · 팀원 보기</summary>'+teamRecord(r,0)+teamRecord(r,1)+'<small>경기 #'+r.id+'</small></details></td><td><button class="danger" data-delete="'+r.id+'">삭제</button></td></tr>').join('')+'</table>':'<p>종료된 경기가 없습니다.</p>'
 }
 async function removeRecords(record){
  if(deleting||!key)return
@@ -85,7 +85,7 @@ function render(d){
  supportsOne=!!d.supportsOne
  const {g,seats}=d,n=seats.filter(s=>s?.online).length,full=n===seats.length,lobby=g.mode==='lobby',end=g.mode==='end',active=!lobby&&!end
  const t=Math.ceil(g.t)
- for(let [k,v] of Object.entries({blue:g.n[0],red:g.n[1],b:g.s[0],r:g.s[1],clock:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),phase:phase[g.mode],kind:(g.one?'2인 멀티 (1vs1)':g.coop?'청팀 2인 협동':'4인 멀티 (2vs2)')+' · '+(d.rank?'정식':'연습'),state:g.id?'경기 #'+g.id:'대기실',count:n+' / '+seats.length+'명 접속',hint:d.auto?'모두 준비하면 자동 시작합니다. 인원이 차면 준비 전에도 직접 시작할 수 있습니다.':'참가자가 모두 접속하면 운영자가 시작할 수 있습니다.'}))$(k).textContent=v
+ for(let [k,v] of Object.entries({blue:g.n[0],red:g.n[1],b:g.s[0],r:g.s[1],clock:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),phase:phase[g.mode],kind:(g.solo?'싱글플레이 (1vs1 · AI)':g.one?'2인 멀티 (1vs1)':g.coop?'청팀 2인 협동':'4인 멀티 (2vs2)')+' · '+(d.rank?'정식':'연습'),state:g.id?'경기 #'+g.id:'대기실',count:n+' / '+seats.length+'명 접속',hint:g.solo?(d.auto?'청팀 한 명이 준비하면 AI와 경기가 시작됩니다.':'청팀 한 명을 배정한 후 경기 시작을 누르세요.'):d.auto?'모두 준비하면 자동 시작합니다. 인원이 차면 준비 전에도 직접 시작할 수 있습니다.':'참가자가 모두 접속하면 운영자가 시작할 수 있습니다.'}))$(k).textContent=v
  const namesKey=JSON.stringify(g.n)
  if(namesKey!==namesSig){
   $('blueName').value=g.n[0];$('redName').value=g.n[1];namesSig=namesKey
@@ -98,19 +98,19 @@ function render(d){
  const html=list.map(x=>'<article><b>'+x.name+'</b> · '+x.last4+' <small>'+(x.online?'접속 중':'연결 끊김')+'</small><nav>'+
  ['청팀','홍팀'].map((label,t)=>{
   const index=seats.findIndex((s,i)=>!s&&team(i)===label)
-  if(g.coop&&t)return ''
+  if((g.solo||g.coop)&&t)return ''
   return '<button class="'+(t?'red':'blue')+'" data-uid="'+x.uid+'" data-index="'+index+'" '+(!x.online||!lobby||index<0?'disabled':'')+'>'+label+' 배정</button>'
  }).join('')+'<button data-uid="'+x.uid+'">제외</button></nav></article>').join('')||'<p>배정 대기자가 없습니다.</p>'
  if(html!==waitHTML){$('waitList').innerHTML=html;waitHTML=html}
  let st=g.names.map((v,i)=>'<div><b style="color:'+(team(i)==='청팀'?'#7bbaff':'#ff8794')+'">'+team(i)+'</b>'+(v||'빈 자리')+(seats[i]?.last4?' · '+seats[i].last4:'')+'<span>'+(i>=seats.length?'AI':!seats[i]?'대기':!seats[i].online?'연결 끊김':seats[i].ready?'준비 완료':'접속')+'</span>'+(seats[i]&&!active?'<button data-seat="'+i+'">'+(lobby?'배정 취소':'퇴장')+'</button>':'')+'</div>').join('')
  if(st!==seatHTML){$('seats').innerHTML=st;seatHTML=st}
  for(let [k,v] of Object.entries({start:lobby&&full,pause:['count','goal','play'].includes(g.mode),resume:['paused','disconnect'].includes(g.mode)&&full,finish:active,void:active,next:!active}))$(k).disabled=!v
- const config=[g.one,g.coop,d.time,d.rank,d.auto].join()
- if(sig!==config){$('mode').value=g.one?'one':g.coop?'coop':'duel';$('time').value=d.time;$('rank').value=d.rank?'yes':'no';$('auto').value=d.auto?'yes':'no';sig=config}
+ const config=[g.solo,g.one,g.coop,d.time,d.rank,d.auto].join()
+ if(sig!==config){$('mode').value=g.solo?'solo':g.one?'one':g.coop?'coop':'duel';$('time').value=d.time;$('rank').value=d.rank?'yes':'no';$('auto').value=d.auto?'yes':'no';sig=config}
  const occupied=!lobby||seats.some(Boolean)
  const locked=occupied
  for(let f of $('settings').elements)f.disabled=locked
- $('rank').disabled=locked||$('mode').value==='coop'
+ $('rank').disabled=locked||['solo','coop'].includes($('mode').value)
  if(!prev||end&&lastResult!==g.status)historyList().catch(()=>msg('기록을 불러오지 못했습니다.'))
  lastResult=g.status;prev=g.mode
 }
@@ -133,8 +133,8 @@ async function run(){
 function action(op,extras={}){queue.push({op,...extras});clearTimeout(timer);run()}
 $('auth').onsubmit=e=>{e.preventDefault();key=$('pass').value.trim();$('pass').value='';run()}
 $('logout').onclick=()=>location.reload()
-$('mode').onchange=()=>{$('rank').disabled=$('mode').value==='coop';if($('rank').disabled)$('rank').value='no'}
-$('settings').onsubmit=e=>{e.preventDefault();if($('mode').value==='one'&&!supportsOne)return msg('1vs1은 경기 서버 업데이트 후 사용할 수 있습니다.');action('setup',{time:Number($('time').value),one:$('mode').value==='one',coop:$('mode').value==='coop',auto:$('auto').value==='yes',rank:$('rank').value==='yes'})}
+$('mode').onchange=()=>{$('rank').disabled=['solo','coop'].includes($('mode').value);if($('rank').disabled)$('rank').value='no'}
+$('settings').onsubmit=e=>{e.preventDefault();if($('mode').value==='one'&&!supportsOne)return msg('1vs1은 경기 서버 업데이트 후 사용할 수 있습니다.');action('setup',{time:Number($('time').value),one:$('mode').value==='one',coop:$('mode').value==='coop',solo:$('mode').value==='solo',auto:$('auto').value==='yes',rank:$('rank').value==='yes'})}
 for(let op of ['start','pause','resume','finish','void','next'])$(op).onclick=()=>{
  if(['finish','void','next'].includes(op)&&!confirm(({finish:'현재 점수로 경기를 종료할까요?',void:'기록을 순위에서 제외하고 종료할까요?',next:'배정된 참가자를 내보낼까요? 대기 명단은 유지됩니다.'})[op]))return
  action(op)
@@ -159,7 +159,7 @@ function historyCSV(rows){
   const values=[r.id,new Date(r.at).toISOString(),r.n[0],r.s[0],r.n[1],r.s[1],r.status]
   for(const i of [0,1])for(const j of [0,1]){
    const m=r.members?.[i]?.[j]
-   values.push(m?.name??(!r.members?'미기록':r.coop&&i===1?'AI':''),m?numberText(m.phone):'')
+   values.push(m?.name??(!r.members?'미기록':(r.coop||r.solo&&j===0)&&i===1?'AI':''),m?numberText(m.phone):'')
   }
   return values
  })
