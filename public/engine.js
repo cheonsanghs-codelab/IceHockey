@@ -1,0 +1,112 @@
+const FIELD={width:1536,height:720,centerY:400,goalX:55,goalHalf:108}
+const TACKLE_RADIUS=57.475, OVERLAP_RADIUS=60.5, PICKUP=44
+const SKATE=364, MAX_SHOT=1560, CHARGE=.8
+const clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+function teamSize(g){return g.one?1:2}
+function face(g){
+ g.p={x:FIELD.width/2,y:FIELD.centerY,u:0,v:0,o:-1}
+ g.a=Array.from({length:teamSize(g)*2},(_,i)=>({i,x:g.one?[608,928][i]:[608,432,928,1104][i],y:g.one?FIELD.centerY:i%2?503:297,u:0,v:0,dx:i<teamSize(g)?1:-1,dy:0,cd:0,hit:0,dash:0,lock:0,ban:0,swing:0,c:null,k:[0,0,false]}))
+}
+function game(t=120,one=false){
+ let g={one,t,s:[0,0],mode:'count',wait:3,n:['블루 펭귄','레드 폭스'],names:['나','루나','폭스','루비'],id:0}
+ face(g);return g
+}
+function power(c){let t=clamp(c/CHARGE,0,1);return MAX_SHOT*(t<.25?.25+.6*t:.2+.8*t)}
+function input(g,i,k){
+ if(g.mode!=='play')return
+ let a=g.a[i],p=g.p,prev=a.k[2];a.k=k
+ if(!a.hit&&!a.dash&&!a.lock){
+ let h=Math.hypot(k[0],k[1])
+ if(h){a.dx=k[0]/h;a.dy=k[1]/h}
+ if(k[2]&&!prev){
+ if(p.o===i)a.c=0
+ else if(!a.cd){a.dash=.2;a.cd=1.2;a.swing=.25}
+ }
+ if(!k[2]&&prev&&a.c!==null&&p.o===i){
+ let v=power(a.c)
+ // A shot must leave overlapping opponents before they can intercept it.
+ p.skip=g.a.filter(b=>(b.i<teamSize(g))!==(i<teamSize(g))&&dist(a,b)<=OVERLAP_RADIUS).map(b=>b.i)
+ Object.assign(p,{o:-1,x:a.x+a.dx*32,y:a.y+a.dy*32,u:a.dx*v,v:a.dy*v})
+ a.c=null;a.ban=.3;a.swing=.23
+ }
+ }
+}
+function ai(g){
+ let p=g.p
+ for(let a of g.a.slice(g.coop?2:1)){
+ let i=a.i,d=i<teamSize(g)?1:-1,own=p.o===i,ally=p.o>=0&&Math.floor(p.o/2)===Math.floor(i/2)
+ let target=p,press=false
+ if(own){
+ target={x:FIELD.width/2+d*708,y:FIELD.centerY}
+ press=true
+ if(Math.abs(a.y-FIELD.centerY)<78&&Math.abs(target.x-a.x)<504&&a.c>CHARGE*.61){input(g,i,[d,0,false]);continue}
+ }else if(ally)target={x:clamp(p.x+d*220,180,FIELD.width-180),y:p.y>FIELD.centerY?265:535}
+ else if(i%2&&dist(g.a[i-1],p)<dist(a,p)-30)target={x:FIELD.width/2-d*532,y:clamp(p.y,310,490)}
+ else press=p.o>=0&&dist(a,p)<133&&!a.cd
+ let x=target.x-a.x,y=target.y-a.y
+ input(g,i,[Math.abs(x)>10?Math.sign(x):0,Math.abs(y)>10?Math.sign(y):0,press])
+ }
+}
+function tackle(g,a){
+ const candidates=g.a.filter(b=>(a.i<teamSize(g))!==(b.i<teamSize(g))&&!b.hit&&dist(a,b)<=TACKLE_RADIUS+1e-9)
+ const b=candidates.find(b=>b.i===g.p.o)||candidates[0]
+ if(!b)return false
+ b.hit=.4;b.u=b.v=b.dash=0;b.c=null
+ if(g.p.o===b.i)g.p.o=a.i
+ a.dash=a.u=a.v=0
+ return true
+}
+function goal(g,side,y){
+ if(g.mode!=='play'||Math.abs(y-FIELD.centerY)>FIELD.goalHalf)return false
+ g.s[side]++;g.scored=side;g.wait=2;g.mode='goal'
+ return true
+}
+function tick(g,bots=false){
+ const dt=1/60,p=g.p
+ if(['goal','count'].includes(g.mode)){
+ if((g.wait-=dt)<1e-6){if(g.mode==='goal')face(g);g.mode='play'}return
+ }
+ if(g.mode!=='play')return
+ if((g.t-=dt)<1e-6){g.t=0;g.mode='end';return}
+ if(bots)ai(g)
+ for(let a of g.a){
+ for(let key of ['cd','hit','lock','ban','swing'])a[key]=Math.max(0,a[key]-dt-1e-10)
+ if(a.c!==null)a.c=Math.min(CHARGE,a.c+dt)
+ let [x,y]=a.k,h=Math.hypot(x,y)
+ if(a.dash){
+ if(!tackle(g,a)){a.x+=500*a.dx*dt;a.y+=500*a.dy*dt;a.u=a.v=0}
+ }else if(!a.hit){
+ if(h&&!a.lock){a.dx=x/h;a.dy=y/h}
+ let speed=h&&!a.lock?(a.c===null?SKATE:SKATE*.7):0
+ a.u+=(speed*a.dx-a.u)*(speed?.17:.072);a.v+=(speed*a.dy-a.v)*(speed?.17:.072)
+ a.x+=a.u*dt;a.y+=a.v*dt
+ }
+ a.x=clamp(a.x,86,FIELD.width-86);a.y=clamp(a.y,168,642)
+ if(a.dash){
+ tackle(g,a)
+ if(a.dash&&(a.dash-=dt)<1e-6){a.dash=0;a.lock=.25}
+ }
+ }
+ if(p.o>=0){
+ let a=g.a[p.o];p.x=a.x+a.dx*31;p.y=a.y+a.dy*31;p.u=p.v=0
+ // The carrier stops 31px inside the line, exactly one stick length.
+ if(p.x<=FIELD.goalX||p.x>=FIELD.width-FIELD.goalX){
+ if(goal(g,p.x<=FIELD.goalX?1:0,p.y))a.c=null
+ }
+ return
+ }
+ let old=p.x,oy=p.y
+ p.x+=p.u*dt;p.y+=p.v*dt
+ p.u*=.8**dt;p.v*=.8**dt
+ if(p.y<138||p.y>664){p.y=clamp(p.y,138,664);p.v*=-.65;p.u*=.65}
+ if(p.x<=FIELD.goalX||p.x>=FIELD.width-FIELD.goalX){
+ let side=p.x<=FIELD.goalX?1:0,line=side?FIELD.goalX:FIELD.width-FIELD.goalX
+ let y=oy+(p.y-oy)*clamp((line-old)/(p.x-old||1),0,1)
+ if(goal(g,side,y))return
+ p.x=line+(side?.01:-.01);p.u*=-.65;p.v*=.65
+ }
+ if(p.skip)p.skip=p.skip.filter(i=>dist(g.a[i],p)<PICKUP)
+ let near=g.a.filter(a=>!p.skip?.includes(a.i)&&!a.hit&&!a.ban&&!a.lock&&dist(a,p)<PICKUP).sort((a,b)=>dist(a,p)-dist(b,p))
+ if(near.length)p.o=near[0].i
+}
+if(typeof module!=='undefined')module.exports={game,input,tick,power,FIELD}

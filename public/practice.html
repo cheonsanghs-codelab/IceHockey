@@ -1,0 +1,23 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ICE RUSH · 코드랩</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#071631;color:#eefaff;font:16px system-ui,sans-serif;display:grid;min-height:100dvh;place-items:center}
+main{width:min(100%,1280px,calc((100dvh - 118px)*1.77778));min-width:min(100%,520px)}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 3px;flex-wrap:wrap}
+b{color:#79eeff;letter-spacing:2px}small,footer{font-size:14px;color:#b8cbea}
+button,input,a{background:#142e57;border:1px solid #345486;color:white;font:700 15px system-ui;padding:9px 14px;border-radius:6px;cursor:pointer;text-decoration:none}
+button:hover,a:hover{background:#235191}button:disabled{opacity:.45}input{cursor:text;max-width:100%}
+kbd{background:#233a60;color:white;padding:3px 7px;border-radius:4px;font-weight:bold}
+section{position:relative}canvas{width:100%;display:block;image-rendering:pixelated}
+#start{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);background:#ffdf54;color:#13204b;border:4px solid #102550;border-radius:0;box-shadow:inset 0 -6px #eda135,inset 0 4px #fff7ac,0 5px #11234b;font-size:clamp(16px,2vw,26px);font-weight:1000;padding:1% 5% 1.4%;white-space:nowrap}
+#start:hover{filter:brightness(1.14)}#panel{background:#0e2245;padding:20px;border-radius:10px;margin-bottom:10px}#panel:empty{display:none}#panel>*{margin:6px}#msg{color:#ffdf54}h2{font-size:22px}
+:fullscreen main{width:min(100vw,177.7778vh);max-width:none}:fullscreen header,:fullscreen footer{display:none}
+</style>
+<main><header><div><b>✦ CODELAB</b>　 이글루의 비밀　<small id="label">AI 연습 경기</small></div><div>
+<a href="./index.html">온라인 경기</a> <button id="solo" hidden>혼자 연습</button> <button id="pause">Ⅱ 일시정지</button> <button id="sound">소리 켜짐</button> <button id="full">⛶ 전체 화면</button></div></header>
+<div id="panel"></div><div id="msg"></div>
+<section><canvas width="1280" height="720" id="ice"></canvas><button id="start">▶　연습 시작</button></section>
+<footer id="help"><span><kbd>WASD</kbd> / <kbd>↑ ← ↓ →</kbd> 이동 · 조준</span><span><kbd>Space</kbd> 짧게 패스 · 길게 눌렀다 떼면 슛</span><span>퍽이 없을 때 <kbd>Space</kbd> 태클</span></footer></main>
+<script src="engine.js"></script>
+<script src="practice.js"></script>
+
+</html>

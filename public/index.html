@@ -1,0 +1,34 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ICE RUSH · 코드랩</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#071631;color:#eefaff;font:16px system-ui,sans-serif;display:grid;min-height:100dvh;place-items:center}
+main{width:min(100%,1280px,calc((100dvh - 118px)*1.77778));min-width:min(100%,520px)}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 3px;flex-wrap:wrap}
+b{color:#79eeff;letter-spacing:2px}small,footer{font-size:14px;color:#b8cbea}
+button,input,a{background:#142e57;border:1px solid #345486;color:white;font:700 15px system-ui;padding:9px 14px;border-radius:6px;cursor:pointer;text-decoration:none}
+button:hover,a:hover{background:#235191}button:disabled{opacity:.45}input{cursor:text;max-width:100%}
+kbd{background:#233a60;color:white;padding:3px 7px;border-radius:4px;font-weight:bold}
+section{position:relative}canvas{width:100%;display:block;image-rendering:pixelated}
+#start{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);background:#ffdf54;color:#13204b;border:4px solid #102550;border-radius:0;box-shadow:inset 0 -6px #eda135,inset 0 4px #fff7ac,0 5px #11234b;font-size:clamp(16px,2vw,26px);font-weight:1000;padding:1% 5% 1.4%;white-space:nowrap}
+#start:hover{filter:brightness(1.14)}#panel{background:#0e2245;padding:20px;border-radius:10px;margin-bottom:10px}#panel:empty{display:none}#panel>*{margin:6px}#msg{color:#ffdf54}h2{font-size:22px}
+:fullscreen main{width:min(100vw,177.7778vh);max-width:none}:fullscreen header,:fullscreen footer{display:none}
+
+#gate{position:absolute;top:66%;left:50%;transform:translateX(-50%);width:min(94%,490px);padding:20px;background:#0c2045fa;border:3px solid #78eaff;box-shadow:0 6px #10254c;text-align:left}
+#gate label{font-size:16px;font-weight:800}#gate button,#rdy{color:#14234c;background:#ffdf54;border-color:#ffdf54}
+.row{display:flex;gap:8px;margin-top:10px}.row input{flex:1;min-width:0;padding:12px}
+#gate .back,#choices button{background:#213a66;color:white;border:1px solid #47638d;font-size:14px;padding:8px}#gate .back{margin-top:10px}#choices button{flex:1}#choices button.chosen{background:#1563cf;border-color:#8bdfff}
+#code{text-transform:uppercase;letter-spacing:2px}#warn:not(:empty){color:#ffcf94;margin-top:10px}#panel{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}#panel[hidden]{display:none}
+@media(max-width:680px){#gate{position:relative;top:auto;left:auto;transform:none;margin:10px auto}header{justify-content:center}#full{display:none}}
+</style>
+<main><header><div><b>✦ CODELAB</b>　 이글루의 비밀　<small id="label">온라인 경기</small></div><div>
+<a href="./practice.html">로컬 연습</a> <a id="manage" href="./admin.html">운영실</a> <button id="solo" hidden>혼자 연습</button> <button id="pause">Ⅱ 일시정지</button> <button id="sound">소리 켜짐</button> <button id="full">⛶ 전체 화면</button></div></header>
+<div id="panel"></div><div id="msg"></div>
+<section><canvas width="1280" height="720" id="ice"></canvas><button id="start" hidden>입장하기</button><form id="gate">
+<div id="invite"><label for="code">경기 초대 코드</label><div class="row"><input id="code" placeholder="코드 10자리" maxlength="12" autocomplete="off" required><button>입장하기</button></div></div>
+<div id="pick" hidden><label id="type"></label><div id="choices" class="row"></div><div class="row"><input id="name" placeholder="닉네임" maxlength="12"><input id="team" placeholder="팀명 (선택)" maxlength="12"><button>참가</button></div><button type="button" onclick="location.reload()" class="back">코드 다시 입력</button></div>
+<div id="warn" role="alert"></div></form></section>
+<footer id="help"><span><kbd>WASD</kbd> / <kbd>↑ ← ↓ →</kbd> 이동 · 조준</span><span><kbd>Space</kbd> 짧게 패스 · 길게 눌렀다 떼면 슛</span><span>퍽이 없을 때 <kbd>Space</kbd> 태클</span></footer></main>
+<script src="engine.js"></script>
+<script src="view.js"></script>
+<script src="socket.js"></script>
+<script src="network.js"></script>
+</html>

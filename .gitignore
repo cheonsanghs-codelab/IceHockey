@@ -1,0 +1,8 @@
+node_modules/
+server/dist/
+server/.wrangler/
+server/wrangler.jsonc
+.env*
+.dev.vars*
+*.sqlite*
+*.log
