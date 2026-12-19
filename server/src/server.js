@@ -1,6 +1,5 @@
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const reply=(v,status=200)=>Response.json(v,{status,headers})
-const random=()=>crypto.randomUUID().replaceAll('-','').slice(0,10).toUpperCase()
 function reset(r){
  const g=r.g=game(r.time,r.one)
  g.mode='lobby';g.coop=r.coop;g.n=['블루 펭귄','레드 폭스'];g.names=r.one?['','']:['','',...(r.coop?['폭스 AI','루비 AI']:['',''])]
@@ -8,7 +7,7 @@ function reset(r){
  r.before=null;r.last=Date.now()
 }
 function fresh(){
- const r={code:random(),time:120,one:true,coop:false,rank:false,serial:Date.now(),auto:true}
+ const r={waiting:[],time:120,one:true,coop:false,rank:false,serial:Date.now(),auto:true}
  reset(r);return r
 }
 const live=g=>!['lobby','end'].includes(g.mode)
@@ -37,15 +36,27 @@ function act(r,b,admin,now){
  let g=r.g
  const {op}=b
  if(admin){
- if(op==='screen'){
- if(g.mode!=='lobby'||r.seats.some(Boolean)||typeof b.local!=='boolean')return '빈 대기실에서만 전환할 수 있습니다.'
- r.local=b.local
+ if(op==='names'){
+ const blue=clean(b.blue),red=clean(b.red)
+ if(g.mode!=='lobby'||!blue||!red||blue===red)return '대기실에서 서로 다른 팀명을 1~12자로 입력하세요.'
+ g.n=[blue,red]
+ }else if(op==='assign'){
+ const j=r.waiting.findIndex(x=>x.uid===b.uid)
+ if(g.mode!=='lobby'||j<0||!Number.isInteger(b.i)||b.i<0||b.i>=r.seats.length||r.seats[b.i])return '대기 명단과 빈자리를 확인하세요.'
+ if(!onlineAt(r.waiting[j],now))return '접속이 끊긴 참가자입니다.'
+ const [player]=r.waiting.splice(j,1)
+ r.seats[b.i]=player;g.names[b.i]=player.name
+ }else if(op==='remove'){
+ r.waiting=r.waiting.filter(x=>x.uid!==b.uid)
+ }else if(op==='unassign'&&g.mode==='lobby'&&Number.isInteger(b.i)&&r.seats[b.i]){
+ const s=r.seats[b.i];s.ready=false;r.waiting.push(s)
+ r.seats[b.i]=null;g.names[b.i]=''
  }else if(op==='setup'){
  if(g.mode!=='lobby'||r.seats.some(Boolean))return '빈 대기실에서 변경할 수 있습니다.'
  if(!Number.isInteger(b.time)||b.time<10||b.time>600)return '경기 시간은 10~600초입니다.'
  if(b.one!==undefined&&typeof b.one!=='boolean'||b.one&&b.coop)return '경기 모드를 확인하세요.'
  r.one=!!b.one;r.time=b.time;r.coop=!!b.coop;r.rank=!r.coop&&!!b.rank;r.auto=!!b.auto;reset(r)
- }else if(op==='rotate'){r.code=random()}
+ }
  else if(op==='next'&&!live(g)){reset(r)}
  else if(op==='kick'&&Number.isInteger(b.i)&&r.seats[b.i]&&!live(g)){
  r.seats[b.i]=null;g.names[b.i]=''
@@ -58,19 +69,19 @@ function act(r,b,admin,now){
  }
  if(typeof b.token!=='string'||!/^[-a-f0-9]{36}$/.test(b.token))return '세션이 잘못되었습니다.'
  let i=r.seats.findIndex(s=>s?.token===b.token)
- if(op==='join'&&i<0){
- if(g.mode!=='lobby')return '다음 경기 접수를 기다려 주세요.'
- if(b.format&&b.format!==(r.one?'one':r.coop?'coop':'duel'))return '경기 모드가 변경되었습니다. 새로고침 후 다시 입장하세요.'
- i=b.seat
- if(!Number.isInteger(i)||i<0||i>=r.seats.length||r.seats[i])return '이미 사용 중인 좌석입니다.'
- let name=clean(b.name),team=clean(b.team)
- if(!name||g.names.includes(name))return '중복되지 않는 닉네임을 1~12자로 입력하세요.'
- const size=teamSize(g)
- if(i%size===0&&team){
- if(team===g.n[1-i/size])return '상대와 다른 팀명을 입력하세요.'
- g.n[i/size]=team
+ const w=r.waiting.find(x=>x.token===b.token)
+ if(w){
+ if(op==='leave')r.waiting=r.waiting.filter(x=>x!==w)
+ else w.seen=now
+ return
  }
- g.names[i]=name;r.seats[i]={token:b.token,seen:now,ready:false,seq:-1}
+ if(i<0&&op==='register'){
+ const name=clean(b.name)
+ if(!name||g.names.includes(name)||r.waiting.some(x=>x.name===name))return '중복되지 않는 닉네임을 1~12자로 입력하세요.'
+ if(typeof b.last4!=='string'||!/^\d{4}$/.test(b.last4))return '전화번호를 확인하세요.'
+ if(r.waiting.length>=30)return '대기 명단이 가득 찼습니다.'
+ r.waiting.push({uid:crypto.randomUUID(),token:b.token,name,last4:b.last4,seen:now,ready:false,seq:-1})
+ return
  }
  if(i<0)return '좌석이 해제되었습니다.'
  let s=r.seats[i];s.seen=now
@@ -88,7 +99,15 @@ function act(r,b,admin,now){
  }
 }
 function report(r,admin,b,now){
- return {local:!!r.local,supportsOne:true,g:r.g,seats:r.seats.map(s=>s?{online:onlineAt(s,now),ready:s.ready}:null),me:r.seats.findIndex(s=>s?.token===b.token),time:r.time,auto:r.auto,rank:r.rank,...(admin?{code:r.code}:{})}
+ const me=admin?-1:r.seats.findIndex(s=>s&&s.token===b.token)
+ if(!admin&&me<0){
+ const w=r.waiting.find(x=>x.token===b.token)
+ return {me,waiting:!!w,name:w?.name}
+ }
+ const info=x=>({uid:x.uid,name:x.name,last4:x.last4,online:onlineAt(x,now)})
+ return {supportsOne:true,g:r.g,me,time:r.time,auto:r.auto,rank:r.rank,
+ seats:r.seats.map(s=>s?{online:onlineAt(s,now),ready:s.ready,...(admin?info(s):{})}:null),
+ ...(admin?{list:r.waiting.map(info)}:{})}
 }
 // One authoritative rink. Only state transitions and periodic recovery points touch storage.
 export class Rink {
@@ -97,7 +116,10 @@ export class Rink {
   this.saved=0;this.lastPush=0
   ctx.blockConcurrencyWhile(async()=>{
    this.r=await this.store.get('room')||fresh()
-   for(const s of this.r.seats)if(s)s.seen=0
+   delete this.r.code;delete this.r.local
+   this.r.waiting??=[]
+   this.r.waiting=this.r.waiting.filter(x=>Date.now()-x.seen<300000)
+   for(const [i,s] of this.r.seats.entries())if(s){s.seen=0;s.name??=this.r.g.names[i];s.uid??=crypto.randomUUID()}
    this.r.last=Date.now()
    advance(this.r,Date.now())
    await this.save()
@@ -120,8 +142,6 @@ export class Rink {
   }catch{console.error('D1 result pending')}
  }
  fetch(req){
-  if(new URL(req.url).pathname==='/screen')return reply({local:!!this.r.local})
-
   if(this.peers.size>=40)return new Response('Busy',{status:503})
   const [client,ws]=Object.values(new WebSocketPair())
   ws.accept()
@@ -141,9 +161,9 @@ export class Rink {
   if(!p)return
   this.peers.delete(ws)
   try{ws.close(1000,'closed')}catch{}
-  const s=this.r.seats.find(s=>s&&s.token===p.token)
+  const s=[...this.r.seats,...this.r.waiting].find(s=>s&&s.token===p.token)
   if(s&&![...this.peers.values()].some(x=>x.token===s.token)){
-   s.seen=0;s.ready=false
+   s.seen=Date.now()-7000;s.ready=false
    this.step(true)
   }
   if(!this.peers.size){clearInterval(this.timer);this.timer=null}
@@ -156,14 +176,21 @@ export class Rink {
   this.lastPush=now
   for(const [ws,p] of this.peers){
    if(!p.admin&&!p.token)continue
+   if(!p.admin&&this.r.waiting.some(x=>x.token===p.token)){
+    if(p.waiting)continue
+    p.waiting=true
+   }else p.waiting=false
    const d=report(this.r,p.admin,p,now)
-   if(!p.admin&&d.me<0)p.token=null
+   if(!p.admin&&d.me<0&&!d.waiting)p.token=null
    this.send(ws,d)
   }
  }
  step(force=false){
   const now=Date.now(),r=this.r,prev=r.g.mode
   for(const [ws,p] of this.peers)if(now-p.last>12000)this.drop(ws)
+  if(r.waiting.some(s=>now-s.seen>300000)){
+   r.waiting=r.waiting.filter(s=>now-s.seen<=300000);force=true
+  }
   advance(r,now)
   this.commit(prev,force,now)
  }
@@ -189,12 +216,10 @@ export class Rink {
   if(!this.env.RINK_ADMIN)return answer({error:'서버에 RINK_ADMIN 설정이 필요합니다.'},403)
   const admin=!!this.env.RINK_ADMIN&&b.key===this.env.RINK_ADMIN
   const seated=typeof b.token==='string'&&r.seats.some(s=>s&&s.token===b.token)
-  if(!admin&&(!b.token||(!seated&&b.code!==r.code)))return answer({error:b.token?'초대 코드를 확인하세요.':'관리자 키를 확인하세요.'},403)
-  if(!admin&&r.local)return answer({error:'로컬 연습 중입니다. 게임 화면을 새로고침하세요.'},409)
+  if(!admin&&!b.token)return answer({error:'관리자 키를 확인하세요.'},403)
+  if(!admin&&!['register','ready','key','poll','leave'].includes(b.op))return answer({error:'권한 없음'},403)
   p.last=now
-  if(!admin&&!seated&&b.op==='check')return answer({names:r.g.names,n:r.g.n,one:!!r.one,count:r.seats.length,mode:r.g.mode})
-  if(!admin&&!seated&&b.op!=='join')return answer({error:'좌석이 해제되었습니다.'},409)
-  if(!admin&&!['check','join','ready','key','poll','leave'].includes(b.op))return answer({error:'권한 없음'},403)
+  if(!admin&&!seated&&b.op!=='register'&&!r.waiting.some(s=>s.token===b.token))return answer({error:'등록이 해제되었습니다.'},409)
   if(!admin&&b.op==="key"&&p.token!==b.token)return
   const prev=r.g.mode
   advance(r,now)
@@ -205,17 +230,12 @@ export class Rink {
   if(error)return answer({error},409)
   p.admin=admin;p.token=admin?null:b.token
   if(b.op!=='key')answer(report(r,admin,p,now))
-  this.commit(before,!['poll','key','check'].includes(b.op),now)
+  this.commit(before,!['poll','key'].includes(b.op),now)
  }
 }
 export default {async fetch(req,env){
  let path=new URL(req.url).pathname.replace(/\/$/,'')||'/'
  try{
- if(req.method==='GET'&&['/','/index.html','/practice','/practice.html'].includes(path)){
- const room=env.RINK.get(env.RINK.idFromName('festival'))
- const {local}=await (await room.fetch('https://internal/screen')).json()
- path=local?'/practice.html':'/index.html'
- }
  if(req.method==='GET'&&Object.hasOwn(assets,path))return new Response(assets[path],{headers:{...headers,'content-type':path.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8'}})
  if(path==='/ws'){
  if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket'||req.headers.get('Origin')!==new URL(req.url).origin)return reply({},403)

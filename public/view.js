@@ -1,27 +1,15 @@
 const $=id=>document.getElementById(id),ctx=$('ice').getContext('2d'),navy='#10234b',white='#ffffff',yellow='#ffe34e',blue='#1364e6',red='#ef394c'
 let g=game(),me=0,home=true,online=false,cam=(FIELD.width-1280)/2,keys={},lost=false
-let shared=!!window.sharedDefault
-const normalHelp=$('help').innerHTML
-function showMode(){
- $('solo').textContent=shared?'혼자 연습':'2인 협동'
- $('start').textContent=shared?'▶　2인 협동 시작':'▶　연습 시작'
- $('help').innerHTML=shared?'<span>P1　<kbd>WASD</kbd> + <kbd>Space</kbd></span><span>P2　<kbd>방향키</kbd> + <kbd>Enter</kbd></span><span>이동 키로 조준 · 짧게 눌러 패스 · 길게 눌렀다 떼면 슛 · 퍽이 없으면 태클</span>':normalHelp
-}
-$('solo').hidden=location.protocol!=='file:'&&location.pathname!=='/'
-$('solo').onclick=()=>{shared=!shared;showMode()}
-showMode()
 const controls=$('controls')
-let resumeAfterHelp=false
+
 $('guide').onclick=()=>{
  keys={}
  if(!home&&g.mode==='play')sendKeys()
- resumeAfterHelp=!online&&!home&&['count','play','goal'].includes(g.mode)
- if(resumeAfterHelp)$('pause').click()
  controls.showModal()
 }
 controls.onclose=()=>{
- if(resumeAfterHelp&&g.mode==='paused')$('pause').click()
- resumeAfterHelp=false
+
+
  $('guide').blur()
 }
 controls.onclick=e=>{
@@ -116,7 +104,7 @@ function player(a,scale=4,show=true){
  rect(-1,-2,2,8,navy);rect(1,4,5,2,navy);rect(2,4,2,1,white);ctx.restore()
  if(!show)return
  rect(x-36,y-111,72,26,c);txt(g.coop?(a.i<2?'P'+(a.i+1):'AI '+(a.i-1)):'COM'+(a.i+1),x,y-91,18)
- if(me===a.i||shared&&a.i===1){
+ if(me===a.i){
  for(let j=0;j<5;j++)rect(x-15+3*j,y-132+3*j,30-j*6,3,navy)
  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(a.dy,a.dx));for(let j=0;j<6;j++)rect(51+j*3,-12+j*2,3,24-j*4,navy);ctx.restore()
  }
@@ -132,7 +120,7 @@ let bg,prevMode='',last=performance.now(),acc=0
 function draw(now){
  let elapsed=Math.min(.2,(now-last)/1000);last=now
  if(online&&!lost&&now-lastSync<180&&!home){acc+=elapsed;while(acc>=1/60){tick(g,g.coop);acc-=1/60}}
- if(!online&&!home){acc+=elapsed;while(acc>=1/60){tick(g,true);acc-=1/60}}
+
  let p=g.p,a=g.a[me],sec=Math.ceil(g.t)
  if(prevMode!==g.mode){
  if(g.mode==='play'&&me>=0)sendKeys()
@@ -177,45 +165,22 @@ function draw(now){
  for(let i=0;i<105;i++)rect((i*157+now*.018)%1280,(i*91+now*(.035+i%4*.01))%720,i%3+2,i%3+2,'#ffffffbb')
  requestAnimationFrame(draw)
 }
-function startGame(){
- $('start').blur();home=false;g=game();$('solo').hidden=true
- if(shared){g.coop=true;g.names=['P1','P2','폭스 AI','루비 AI']}
- cam=(FIELD.width-1280)/2;keys={};$('start').hidden=true;$('pause').hidden=false;$('pause').textContent='Ⅱ 일시정지'
-}
-$('start').onclick=startGame
-$('pause').hidden=true
-$('pause').onclick=()=>{
- $('pause').blur()
- if(g.mode==='end')return
- if(g.mode==='paused'){g.mode=g.before;$('pause').textContent='Ⅱ 일시정지'}
- else{g.before=g.mode;g.mode='paused';$('pause').textContent='▶ 계속하기'}
-}
 function sendKeys(){
- if(shared){
- input(g,0,[Number(!!keys.KeyD)-Number(!!keys.KeyA),Number(!!keys.KeyS)-Number(!!keys.KeyW),!!keys.Space])
- input(g,1,[Number(!!keys.ArrowRight)-Number(!!keys.ArrowLeft),Number(!!keys.ArrowDown)-Number(!!keys.ArrowUp),!!keys.Enter])
- return
- }
  let k=[+(keys.KeyD||keys.ArrowRight||false)-(keys.KeyA||keys.ArrowLeft||0),+(keys.KeyS||keys.ArrowDown||false)-(keys.KeyW||keys.ArrowUp||0),!!keys.Space]
  if(online){if(me>=0&&g.mode==="play"){input(g,me,k);command("key",{k})}}
- else input(g,me,k)
+
 }
 for(let type of ['keydown','keyup'])addEventListener(type,e=>{
  if(controls.open||e.target.closest('button,a')&&['Space','Enter'].includes(e.code))return
  if(e.target.closest('button')&&e.code==='Enter'||e.target.closest("form")||e.target.tagName==="INPUT"||e.repeat)return
  let down=type==='keydown'
- if(shared&&e.code==='Enter'&&!home&&g.mode!=='end'){
- e.preventDefault();keys.Enter=down;sendKeys();return
- }
  if(!online)return
- if(down&&e.code==='Enter'){if(online&&me>=0)command('ready');else if(!online&&(home||g.mode==='end'))startGame();return}
- if(down&&e.code==='Escape'&&!online&&!home)$('pause').click()
+ if(down&&e.code==='Enter'){if(me>=0)command('ready');return}
  if(!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))return
  e.preventDefault();keys[e.code]=down;sendKeys()
 })
-addEventListener('blur',()=>{keys={};sendKeys();if(!online&&!home&&g.mode==='play')$('pause').click()})
+addEventListener('blur',()=>{keys={};sendKeys()})
 setInterval(()=>{
- if(!online&&!home&&g.mode==='end'){$('solo').hidden=false;$('pause').hidden=true;$('start').hidden=false;$('start').textContent='▶　다시 하기'}
  if(g.mode==='play'&&(me>=0)&&Object.values(keys).some(Boolean))sendKeys()
 },150)
 requestAnimationFrame(draw)

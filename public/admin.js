@@ -1,3 +1,4 @@
+let waitHTML='',namesSig=''
 let supportsOne=false,lastResult=''
 const $=id=>document.getElementById(id),phase={lobby:'접수 중',count:'시작 카운트다운',play:'진행 중',paused:'일시정지',disconnect:'재접속 대기',goal:'득점',end:'경기 종료'}
 let key='',records=[],prev='',queue=[],running=false,timer,sig='',seatHTML=''
@@ -23,25 +24,30 @@ function render(d){
  supportsOne=!!d.supportsOne
  const {g,seats}=d,n=seats.filter(s=>s?.online).length,full=n===seats.length,lobby=g.mode==='lobby',end=g.mode==='end',active=!lobby&&!end
  const t=Math.ceil(g.t)
- for(let [k,v] of Object.entries({code:d.code,blue:g.n[0],red:g.n[1],b:g.s[0],r:g.s[1],clock:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),phase:phase[g.mode],kind:(g.one?'2인 멀티 (1vs1)':g.coop?'청팀 2인 협동':'4인 멀티 (2vs2)')+' · '+(d.rank?'정식':'연습'),state:g.id?'경기 #'+g.id:'대기실',count:n+' / '+seats.length+'명 접속',hint:d.auto?'모두 준비하면 자동 시작합니다. 인원이 차면 준비 전에도 직접 시작할 수 있습니다.':'참가자가 모두 접속하면 운영자가 시작할 수 있습니다.'}))$(k).textContent=v
+ for(let [k,v] of Object.entries({blue:g.n[0],red:g.n[1],b:g.s[0],r:g.s[1],clock:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),phase:phase[g.mode],kind:(g.one?'2인 멀티 (1vs1)':g.coop?'청팀 2인 협동':'4인 멀티 (2vs2)')+' · '+(d.rank?'정식':'연습'),state:g.id?'경기 #'+g.id:'대기실',count:n+' / '+seats.length+'명 접속',hint:d.auto?'모두 준비하면 자동 시작합니다. 인원이 차면 준비 전에도 직접 시작할 수 있습니다.':'참가자가 모두 접속하면 운영자가 시작할 수 있습니다.'}))$(k).textContent=v
+ const namesKey=JSON.stringify(g.n)
+ if(namesKey!==namesSig){
+  $('blueName').value=g.n[0];$('redName').value=g.n[1];namesSig=namesKey
+ }
+ $('teamNames').hidden=!lobby
  map(g)
- let st=g.names.map((v,i)=>'<div><b style="color:'+(i<(g.one?1:2)?'#7bbaff':'#ff8794')+'">P'+(i+1)+'</b>'+(v||'빈 좌석')+'<span>'+(i>=seats.length?'AI':!seats[i]?'대기':!seats[i].online?'연결 끊김':seats[i].ready?'준비 완료':'접속')+'</span>'+(seats[i]&&!active?'<button data-seat="'+i+'">퇴장</button>':'')+'</div>').join('')
+ const team=i=>i<(g.one?1:2)?'청팀':'홍팀'
+ const list=d.list||[]
+ $('waitCount').textContent=list.length+'명'
+ const html=list.map(x=>'<article><b>'+x.name+'</b> · '+x.last4+' <small>'+(x.online?'접속 중':'연결 끊김')+'</small><nav>'+
+ ['청팀','홍팀'].map((label,t)=>{
+  const index=seats.findIndex((s,i)=>!s&&team(i)===label)
+  if(g.coop&&t)return ''
+  return '<button class="'+(t?'red':'blue')+'" data-uid="'+x.uid+'" data-index="'+index+'" '+(!x.online||!lobby||index<0?'disabled':'')+'>'+label+' 배정</button>'
+ }).join('')+'<button data-uid="'+x.uid+'">제외</button></nav></article>').join('')||'<p>배정 대기자가 없습니다.</p>'
+ if(html!==waitHTML){$('waitList').innerHTML=html;waitHTML=html}
+ let st=g.names.map((v,i)=>'<div><b style="color:'+(team(i)==='청팀'?'#7bbaff':'#ff8794')+'">'+team(i)+'</b>'+(v||'빈 자리')+(seats[i]?.last4?' · '+seats[i].last4:'')+'<span>'+(i>=seats.length?'AI':!seats[i]?'대기':!seats[i].online?'연결 끊김':seats[i].ready?'준비 완료':'접속')+'</span>'+(seats[i]&&!active?'<button data-seat="'+i+'">'+(lobby?'배정 취소':'퇴장')+'</button>':'')+'</div>').join('')
  if(st!==seatHTML){$('seats').innerHTML=st;seatHTML=st}
  for(let [k,v] of Object.entries({start:lobby&&full,pause:['count','goal','play'].includes(g.mode),resume:['paused','disconnect'].includes(g.mode)&&full,finish:active,void:active,next:!active}))$(k).disabled=!v
  const config=[g.one,g.coop,d.time,d.rank,d.auto].join()
  if(sig!==config){$('mode').value=g.one?'one':g.coop?'coop':'duel';$('time').value=d.time;$('rank').value=d.rank?'yes':'no';$('auto').value=d.auto?'yes':'no';sig=config}
  const occupied=!lobby||seats.some(Boolean)
- const locked=occupied||d.local
- $('screenMode').textContent=d.local?'로컬 연습':'온라인 경기'
- $('switchScreen').disabled=occupied
- $('switchScreen').textContent=d.local?'온라인 경기로 전환':'로컬 연습으로 전환'
- $('switchScreen').onclick=()=>action('screen',{local:!d.local})
- if(d.local){
-  $('kind').textContent='로컬 연습'
-  $('hint').textContent='각 PC에서 게임 화면을 새로고침하세요.'
-  $('state').textContent='온라인 접수 중지'
- }
- for(const id of ['next','copy','rotate'])$(id).disabled=d.local||id==='next'&&active
+ const locked=occupied
  for(let f of $('settings').elements)f.disabled=locked
  $('rank').disabled=locked||$('mode').value==='coop'
  if(!prev||end&&lastResult!==g.status)historyList().catch(()=>msg('기록을 불러오지 못했습니다.'))
@@ -68,10 +74,21 @@ $('auth').onsubmit=e=>{e.preventDefault();key=$('pass').value.trim();$('pass').v
 $('logout').onclick=()=>location.reload()
 $('mode').onchange=()=>{$('rank').disabled=$('mode').value==='coop';if($('rank').disabled)$('rank').value='no'}
 $('settings').onsubmit=e=>{e.preventDefault();if($('mode').value==='one'&&!supportsOne)return msg('1vs1은 경기 서버 업데이트 후 사용할 수 있습니다.');action('setup',{time:Number($('time').value),one:$('mode').value==='one',coop:$('mode').value==='coop',auto:$('auto').value==='yes',rank:$('rank').value==='yes'})}
-for(let op of ['start','pause','resume','rotate','finish','void','next'])$(op).onclick=()=>{
- if(['rotate','finish','void','next'].includes(op)&&!confirm(({rotate:'기존 초대 코드를 폐기할까요? 접속 중인 선수는 유지됩니다.',finish:'현재 점수로 경기를 종료할까요?',void:'기록을 순위에서 제외하고 종료할까요?',next:'모든 좌석을 비우고 접수를 시작할까요?'})[op]))return
+for(let op of ['start','pause','resume','finish','void','next'])$(op).onclick=()=>{
+ if(['finish','void','next'].includes(op)&&!confirm(({finish:'현재 점수로 경기를 종료할까요?',void:'기록을 순위에서 제외하고 종료할까요?',next:'배정된 참가자를 내보낼까요? 대기 명단은 유지됩니다.'})[op]))return
  action(op)
 }
-$('seats').onclick=e=>{if(e.target.dataset.seat&&confirm('해당 참가자를 퇴장시킬까요?'))action('kick',{i:Number(e.target.dataset.seat)})}
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText('ICE RUSH '+location.origin+'/\n초대 코드 '+$('code').textContent);msg('주소와 초대 코드를 복사했습니다.')}catch{msg('초대 코드를 직접 복사해 주세요.')}}
+$('teamNames').onsubmit=e=>{e.preventDefault();action('names',{blue:$('blueName').value,red:$('redName').value})}
+$('waitList').onclick=e=>{
+ const {uid,index}=e.target.dataset
+ if(!uid)return
+ if(index!==undefined)action('assign',{uid,i:Number(index)})
+ else if(confirm('대기 명단에서 제외할까요?'))action('remove',{uid})
+}
+$('seats').onclick=e=>{
+ const i=Number(e.target.dataset.seat)
+ if(!Number.isInteger(i))return
+ if(prev==='lobby')action('unassign',{i})
+ else if(confirm('참가자를 퇴장시킬까요?'))action('kick',{i})
+}
 $('export').onclick=async()=>{await historyList();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff경기,종료시각,청팀,청팀득점,홍팀,홍팀득점,상태\n'+records.map(r=>[r.id,new Date(r.at).toISOString(),...r.n.flatMap((n,i)=>["'"+n,r.s[i]]),r.status].join(',')).join('\n')],{type:'text/csv'}));a.download='ice-rush.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}

@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm')
 process.chdir(__dirname+'/..')
-for(const page of ['practice','index','admin']){
+for(const page of ['index','admin']){
  const html=fs.readFileSync('public/'+page+'.html','utf8')
  let els=new Map(),cb
  const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(t,k)=>t[k]||(()=>{})})
@@ -11,18 +11,22 @@ for(const page of ['practice','index','admin']){
  context.window=context;context.isSecureContext=true
  for(const [,name] of html.matchAll(/<script src="([^"]+)"/g))vm.runInContext(fs.readFileSync('public/'+name,'utf8'),context,{filename:name})
  if(cb)cb(performance.now())
- if(page==='practice'){
- vm.runInContext("startGame();g.mode='play';sendKeys()",context);cb(performance.now()+80)
- assert.equal(vm.runInContext('g.a.length',context),4)
+ if(page==='admin'){
+ els.get('settings').elements=[]
+ vm.runInContext("prev='lobby';render({supportsOne:true,g:{mode:'lobby',one:true,t:120,n:['청','홍'],s:[0,0],names:['',''],a:[],p:{x:0,y:0}},seats:[null,null],list:[{uid:'test',name:'test',last4:'1234',online:true}]})",context)
+ assert(vm.runInContext("waitHTML.includes('청팀 배정')&&waitHTML.includes('홍팀 배정')",context))
  }
  if(page!=='admin'){
+ vm.runInContext("renderState({waiting:true,name:'test',me:-1})",context)
+ assert(els.get('signup').hidden&&!els.get('waiting').hidden)
+ vm.runInContext("renderState({me:1,g:{...game(120,true),mode:'lobby',names:['first','test']},seats:[{},{}]})",context)
+ assert(els.get('who').textContent.includes('홍팀'))
+ assert(!html.includes('초대 코드')&&!html.includes('choices'))
  assert(!/✦ CODELAB|소리 켜짐|전체 화면|<footer/.test(html))
  assert(html.includes('href="/admin"'))
  els.get('guide').click()
  assert(els.get('controls').open)
- if(page==='practice')assert.equal(vm.runInContext('g.mode',context),'paused')
  els.get('controls').close()
- if(page==='practice')assert.equal(vm.runInContext('g.mode',context),'play')
  }
  console.log('PASS',page)
 }

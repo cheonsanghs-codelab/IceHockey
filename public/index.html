@@ -11,12 +11,16 @@ section{position:relative}canvas{width:100%;display:block;image-rendering:pixela
 #start{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);background:#ffdf54;color:#13204b;border:4px solid #102550;border-radius:0;box-shadow:inset 0 -6px #eda135,inset 0 4px #fff7ac,0 5px #11234b;font-size:clamp(16px,2vw,26px);font-weight:1000;padding:1% 5% 1.4%;white-space:nowrap}
 #start:hover{filter:brightness(1.14)}#panel{background:#0e2245;padding:20px;border-radius:10px;margin-bottom:10px}#panel:empty{display:none}#panel>*{margin:6px}#msg{color:#ffdf54}h2{font-size:22px}
 
-#gate{position:absolute;top:66%;left:50%;transform:translateX(-50%);width:min(94%,490px);padding:20px;background:#0c2045fa;border:3px solid #78eaff;box-shadow:0 6px #10254c;text-align:left}
+#gate{position:absolute;top:58%;left:50%;transform:translateX(-50%);width:min(94%,528px);padding:20px;background:#0c2045fa;border:3px solid #78eaff;box-shadow:0 6px #10254c;text-align:left}
 #gate label{font-size:16px;font-weight:800}#gate button,#rdy{color:#14234c;background:#ffdf54;border-color:#ffdf54}
 .row{display:flex;gap:8px;margin-top:10px}.row input{flex:1;min-width:0;padding:12px}
-#gate .back,#choices button{background:#213a66;color:white;border:1px solid #47638d;font-size:14px;padding:8px}#gate .back{margin-top:10px}#choices button{flex:1}#choices button.chosen{background:#1563cf;border-color:#8bdfff}
-#code{text-transform:uppercase;letter-spacing:2px}#warn:not(:empty){color:#ffcf94;margin-top:10px}#panel{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}#panel[hidden]{display:none}
-@media(max-width:680px){#gate{position:relative;top:auto;left:auto;transform:none;margin:10px auto}header{justify-content:center}}
+.fields{display:grid;grid-template-columns:1fr 1.3fr;gap:12px}
+.fields label{min-width:0}.fields input{display:block;width:100%;margin-top:7px;padding:11px;cursor:text}
+#gate p{font-size:14px;line-height:1.55;color:#c7dbfa;margin:12px 0}
+#gate button{width:100%}#waiting{text-align:center}#waiting strong{font-size:21px;color:#89eaff}
+@media(max-width:390px){.fields{grid-template-columns:1fr}}
+#warn:not(:empty){color:#ffcf94;margin-top:10px}#panel{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}#panel[hidden]{display:none}
+@media(max-width:850px){#gate{position:relative;top:auto;left:auto;transform:none;margin:10px auto}header{justify-content:center}}
 header{justify-content:flex-end;padding:9px 0;gap:8px}
 header>*{height:42px;border-radius:4px}
 #manage{display:grid;place-items:center;width:42px;padding:0}
@@ -28,13 +32,14 @@ dialog form{text-align:right;margin-top:12px}
 :focus-visible{outline:3px solid #ffdf54;outline-offset:2px}
 </style>
 <main><header>
-<button id="solo" hidden>혼자 연습</button><button id="pause" hidden>일시정지</button>
 <button id="guide" aria-haspopup="dialog" aria-controls="controls">도움말</button>
 <a id="manage" href="/admin" target="_blank" rel="noopener" aria-label="설정 · 운영자 로그인" title="설정 · 운영자 로그인"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path stroke-linejoin="round" d="M10 2h4l.6 2.5 2.1.9L19 4l2 3.5-1.8 1.9.3 2.2L22 13l-1 3.7-2.7-.1-1.6 1.7.3 2.5-3.7 1.1-1.3-2.1-2.3-.3-1.9 1.7-3.1-2.5.9-2.4-1.1-2L2 14v-4l2.5-.5 1-2.1-.9-2.2L8 3.1l1.6 1.6Z"/></svg></a></header>
 <div id="panel"></div><div id="msg"></div>
-<section><canvas width="1280" height="720" id="ice"></canvas><button id="start" hidden>입장하기</button><form id="gate">
-<div id="invite"><label for="code">경기 초대 코드</label><div class="row"><input id="code" placeholder="코드 10자리" maxlength="12" autocomplete="off" required><button>입장하기</button></div></div>
-<div id="pick" hidden><label id="type"></label><div id="choices" class="row"></div><div class="row"><input id="name" placeholder="닉네임" maxlength="12"><input id="team" placeholder="팀명 (선택)" maxlength="12"><button>참가</button></div><button type="button" onclick="location.reload()" class="back">코드 다시 입력</button></div>
+<section><canvas width="1280" height="720" id="ice"></canvas><form id="gate" autocomplete="off">
+<div id="signup"><div class="fields"><label>닉네임<input id="name" placeholder="1~12자" maxlength="12" required></label><label>전화번호<input type="tel" id="phone" inputmode="tel" placeholder="010-0000-0000" maxlength="13" autocomplete="off" required></label></div>
+<p>참가자 확인을 위해 운영자에게 전화번호 끝 4자리만 전달합니다.</p>
+<button id="register">참가 신청</button></div>
+<div id="waiting" hidden><strong id="waitingName"></strong><p>운영자가 팀을 배정하면 자동으로 입장합니다.</p><button id="cancelWait" type="button">신청 취소</button></div>
 <div id="warn" role="alert"></div></form></section>
 <dialog id="controls" aria-labelledby="guideTitle"><h2 id="guideTitle">조작 방법</h2>
 <div id="help"><span><kbd>WASD</kbd> 또는 <kbd>↑ ← ↓ →</kbd>　이동 · 조준</span>

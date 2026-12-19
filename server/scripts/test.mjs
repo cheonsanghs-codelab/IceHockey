@@ -21,30 +21,40 @@ async function call(i,op,params={},status=200){
  const x=ws.result;assert.equal(x.status,status,JSON.stringify(x).slice(0,110));return x
 }
 await call(-1,'poll',{key:'wrong'},403)
-code=(await call(-1,'poll')).code
-await call(0,'check',{code:'wrong'},403)
-env.RINK={idFromName:x=>x,get:()=>({fetch:url=>arena.fetch(new Request(url))})}
-const page=async path=>(await app.fetch(new Request('https://example.test'+path),env)).text()
-assert.match(await page('/practice'),/network.js/)
-await call(0,'screen',{local:true},409)
-await call(-1,'screen',{local:true})
-assert.match(await page('/'),/practice.js/)
-await call(0,'join',{name:'unavailable'},409)
-await call(-1,'screen',{local:false})
-assert.match(await page('/index.html'),/network.js/)
-console.log('PASS admin screen switch, direct route, lobby access')
+async function assign(i,name){
+ const w=await call(i,'register',{name,last4:'9876',seat:3})
+ assert(w.waiting&&!w.g&&!w.list)
+ const {uid}= (await call(-1,'poll')).list.find(x=>x.name===name)
+ await call(i,'assign',{uid,i},403)
+ await call(-1,'assign',{uid,i})
+ const d=await call(i,'poll')
+ assert.equal(d.me,i)
+ assert(!d.list&&!JSON.stringify(d).includes('last4'))
+ return uid
+}
+assert.equal((await app.fetch(new Request('https://example.test/practice'),env)).status,404)
+await call(0,'join',{seat:0},403)
+await call(0,'register',{name:'test',last4:'bad'},409)
 await call(-1,'setup',{one:true,coop:true,time:120},409)
 await call(-1,'setup',{one:true,time:120,auto:true})
-await call(0,'join',{name:'blue',team:'Blue'})
+const uid=await assign(0,'blue')
+await call(-1,'unassign',{i:0})
+assert((await call(0,'poll')).waiting)
+await call(-1,'assign',{i:0,uid})
+await call(1,'register',{name:'blue',last4:'9999'},409)
 await call(-1,'setup',{one:false,time:120},409)
 await call(-1,'screen',{local:true},409)
 await call(-1,'start',{},409)
-await call(2,'join',{name:'extra'},409)
-await call(1,'join',{name:'red',team:'Red'})
+await call(2,'join',{name:'extra'},403)
+await assign(1,'red')
+await call(-1,'names',{blue:'Blue',red:'Red'})
 await call(0,'ready',{ready:true})
 let duel=await call(1,'ready',{ready:true})
 assert.deepEqual(duel.g.n,['Blue','Red'])
 assert.equal(duel.g.mode,'count')
+assert((await call(4,'register',{name:'waiting',last4:'0000'})).waiting)
+await call(-1,'assign',{uid:(await call(-1,'poll')).list[0].uid,i:1},409)
+await call(4,'leave')
 assert.deepEqual(duel.g.a.map(a=>a.dx),[1,-1])
 t+=3100
 await call(1,'poll',{keys:[[-1,0,false]],id:duel.g.id})
@@ -54,9 +64,8 @@ await call(-1,'finish')
 await arena.alarm()
 await call(-1,'next')
 await call(-1,'setup',{coop:true,time:120,auto:true})
-await call(0,'join',{name:'one'})
-await call(1,'join',{name:'two'})
-await call(2,'join',{name:'third',seat:1},409)
+await assign(0,'one')
+await assign(1,'two')
 await call(0,'ready',{ready:true})
 let m=await call(1,'ready',{ready:true})
 assert.equal(m.g.mode,'count')
@@ -72,10 +81,8 @@ assert.equal((await call(1,'poll')).g.mode,'count')
 await call(-1,'finish')
 await arena.alarm()
 await call(-1,'next')
-let c=(await call(-1,'rotate')).code
-await call(0,'check',{},403);code=c
 await call(-1,'setup',{coop:false,time:10,auto:false,rank:true})
-for(let i=0;i<4;i++)await call(i,'join',{name:'P'+i})
+for(let i=0;i<4;i++)await assign(i,'P'+i)
 await call(-1,'start')
 assert.equal(arena.r.g.a.length,4)
 assert.equal(arena.r.g.mode,'count')
@@ -97,8 +104,8 @@ const ranking=await app.fetch(new Request('https://example.test/api/rankings/ice
 assert.equal((await ranking.json()).length,2)
 arena=new Rink(ctx,env);await init
 assert.equal(arena.r.g.mode,'end')
-assert.equal(arena.r.code,code)
-console.log('PASS recovery, D1 retry, checkpoints,  1vs1, invite protection, admin, inputs, AI, reconnect, control, 4P, results and ranking')
+assert(!arena.r.code)
+console.log('PASS recovery, D1 retry, checkpoints,  1vs1, assignment permissions, admin, inputs, AI, reconnect, control, 4P, results and ranking')
 // Simulate 30 full matches with four independent socket clients and the browser transport.
 import vm from 'node:vm'
 import fs from 'node:fs'
@@ -117,7 +124,7 @@ function client(i){
   send(raw){arena.receive(this.peer,raw)}
   close(){arena.drop(this.peer);this.onclose()}
  }
- const link=vm.runInNewContext(source+'\nrinkLink(push,()=>{})',{WebSocket:Socket,location:{protocol:'https:',host:'test'},setTimeout,clearTimeout,push:d=>{pushes++;if(i>=0)assert.equal(d.me,i)}})
+ const link=vm.runInNewContext(source+'\nrinkLink(push,()=>{})',{WebSocket:Socket,location:{protocol:'https:',host:'test'},setTimeout,clearTimeout,push:d=>{pushes++;if(i>=0&&!d.waiting)assert.equal(d.me,i)}})
  return (op,extra={})=>{
   const data={op,seq:++seq,id:arena.r.g.id,...(i<0?{key:env.RINK_ADMIN}:{token:tokens[i],seat:i,code}),...extra}
   if(op==='key')return link.input(data)
@@ -127,7 +134,10 @@ function client(i){
 const host=client(-1),players=[0,1,2,3].map(client)
 await host('next')
 await host('setup',{time:120,auto:true,rank:true,one:false,coop:false})
-for(const [i,c] of players.entries())await c('join',{name:'P'+i})
+for(const [i,c] of players.entries()){
+ await c('register',{name:'P'+i,last4:'1111'})
+ await host('assign',{uid:(await host('poll')).list[0].uid,i})
+}
 for(let match=0;match<30;match++){
  for(const c of players)await c('ready',{ready:true})
  for(let j=0;j<5100&&arena.r.g.mode!=='end';j++){
