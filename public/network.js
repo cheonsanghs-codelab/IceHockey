@@ -4,7 +4,6 @@ const link=rinkLink(d=>{if(inRoom)renderState(d)},()=>{
 let lastInput=''
 let lastSync=0,inRoom=false,seq=Date.now()*1000,seat=0,busy=false,timer,queued=[],ready=false,token=sessionStorage.iceToken||crypto.randomUUID(),code=''
 sessionStorage.iceToken=token
-$('label').textContent='온라인 경기'
 $('solo').hidden=true
 $('start').hidden=true
 $('panel').hidden=true
@@ -33,7 +32,7 @@ function showSeats(d){
  if(free)free.click();else warning('빈 좌석이 없습니다.')
 }
 $('gate').onsubmit=async e=>{
- e.preventDefault();wake();warning('')
+ e.preventDefault();warning('')
  code=$('code').value.trim().toUpperCase()
  try{
  if(!$('invite').hidden){
@@ -61,7 +60,6 @@ function renderState(d){
  me=d.me
  if(g.mode!=='play')lastInput=''
  ready=d.seats[me].ready
- $('label').textContent=(me<teamSize(g)?'청팀':'홍팀')+' · '+g.names[me]+' · '+(g.one?'2인 멀티 (1vs1)':g.coop?'2인 협동':'4인 멀티 (2vs2)')
  $('panel').hidden=!lobby
  if(lobby){
  $('who').textContent=g.n[Math.floor(me/teamSize(g))]+'  /  '+g.names.slice(0,d.seats.length).map((name,i)=>(name||'대기 중')+(d.seats[i]?.ready?' ✓':'')).join(' · ')+'  ('+d.seats.filter(s=>s?.ready).length+'/'+d.seats.length+')'
@@ -81,7 +79,7 @@ function command(op,data={}){
  queued.push({op,ready:!ready,id:g.id})
  if(!busy)schedule(0)
 }
-$('rdy').onclick=()=>{wake();$('rdy').blur();command('ready')}
+$('rdy').onclick=()=>{$('rdy').blur();command('ready')}
 $('leave').onclick=()=>command('leave')
 async function poll(){
  if(busy||!inRoom)return

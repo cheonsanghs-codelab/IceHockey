@@ -30,7 +30,18 @@ function render(d){
  for(let [k,v] of Object.entries({start:lobby&&full,pause:['count','goal','play'].includes(g.mode),resume:['paused','disconnect'].includes(g.mode)&&full,finish:active,void:active,next:!active}))$(k).disabled=!v
  const config=[g.one,g.coop,d.time,d.rank,d.auto].join()
  if(sig!==config){$('mode').value=g.one?'one':g.coop?'coop':'duel';$('time').value=d.time;$('rank').value=d.rank?'yes':'no';$('auto').value=d.auto?'yes':'no';sig=config}
- const locked=!lobby||seats.some(Boolean)
+ const occupied=!lobby||seats.some(Boolean)
+ const locked=occupied||d.local
+ $('screenMode').textContent=d.local?'로컬 연습':'온라인 경기'
+ $('switchScreen').disabled=occupied
+ $('switchScreen').textContent=d.local?'온라인 경기로 전환':'로컬 연습으로 전환'
+ $('switchScreen').onclick=()=>action('screen',{local:!d.local})
+ if(d.local){
+  $('kind').textContent='로컬 연습'
+  $('hint').textContent='각 PC에서 게임 화면을 새로고침하세요.'
+  $('state').textContent='온라인 접수 중지'
+ }
+ for(const id of ['next','copy','rotate'])$(id).disabled=d.local||id==='next'&&active
  for(let f of $('settings').elements)f.disabled=locked
  $('rank').disabled=locked||$('mode').value==='coop'
  if(!prev||end&&lastResult!==g.status)historyList().catch(()=>msg('기록을 불러오지 못했습니다.'))

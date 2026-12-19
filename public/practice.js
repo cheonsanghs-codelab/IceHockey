@@ -1,23 +1,34 @@
 const $=id=>document.getElementById(id),ctx=$('ice').getContext('2d'),navy='#10234b',white='#ffffff',yellow='#ffe34e',blue='#1364e6',red='#ef394c'
-let g=game(),me=0,home=true,online=false,cam=(FIELD.width-1280)/2,mute=false,audio,keys={},lost=false
+let g=game(),me=0,home=true,online=false,cam=(FIELD.width-1280)/2,keys={},lost=false
 let shared=!!window.sharedDefault
 const normalHelp=$('help').innerHTML
 function showMode(){
- $('label').textContent=shared?'청팀 2인 협동':'AI 연습 경기'
  $('solo').textContent=shared?'혼자 연습':'2인 협동'
  $('start').textContent=shared?'▶　2인 협동 시작':'▶　연습 시작'
- $('help').innerHTML=shared?'<span>P1　<kbd>WASD</kbd> + <kbd>Space</kbd></span><span>P2　<kbd>방향키</kbd> + <kbd>Enter</kbd></span><span>길게 눌러 슛 · 퍽이 없으면 태클</span>':normalHelp
+ $('help').innerHTML=shared?'<span>P1　<kbd>WASD</kbd> + <kbd>Space</kbd></span><span>P2　<kbd>방향키</kbd> + <kbd>Enter</kbd></span><span>이동 키로 조준 · 짧게 눌러 패스 · 길게 눌렀다 떼면 슛 · 퍽이 없으면 태클</span>':normalHelp
 }
 $('solo').hidden=false
 $('solo').onclick=()=>{shared=!shared;showMode()}
 showMode()
-function tone(f,t=.08){
- if(!audio||mute)return
- let o=audio.createOscillator(),v=audio.createGain();o.type='square';o.frequency.value=f;v.gain.value=.038;v.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+t);o.connect(v);v.connect(audio.destination);o.start();o.stop(audio.currentTime+t)
+const controls=$('controls')
+let resumeAfterHelp=false
+$('guide').onclick=()=>{
+ keys={}
+ if(!home&&g.mode==='play')sendKeys()
+ resumeAfterHelp=!online&&!home&&['count','play','goal'].includes(g.mode)
+ if(resumeAfterHelp)$('pause').click()
+ controls.showModal()
 }
-function wake(){if(!audio&&window.AudioContext)audio=new AudioContext();audio?.resume()}
-$('sound').onclick=()=>{wake();mute=!mute;$('sound').textContent=mute?'소리 꺼짐':'소리 켜짐';tone(720)}
-$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})
+controls.onclose=()=>{
+ if(resumeAfterHelp&&g.mode==='paused')$('pause').click()
+ resumeAfterHelp=false
+ $('guide').blur()
+}
+controls.onclick=e=>{
+ if(e.target!==controls)return
+ const r=controls.getBoundingClientRect()
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)controls.close()
+}
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
 function txt(s,x,y,n,c=white,max=1200){ctx.fillStyle=c;ctx.textAlign='center';ctx.font='900 '+n+'px system-ui,sans-serif';ctx.fillText(s,x,y,max)}
 function oval(x,y,w,h,c,stroke=0){ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,7);ctx.fillStyle=ctx.strokeStyle=c;ctx.lineWidth=stroke;if(stroke)ctx.stroke();else ctx.fill()}
@@ -117,21 +128,17 @@ function logo(){
  if(v==='1'){let e=l===2?7:l===1?3:0;rect(256+102*i+(i>=3?74:0)+17*k+(6-j)*3-e,92+j*17-e+l*6,17+2*e,17+2*e,l===2?navy:l===1?'#2778cc':i<3?(j<4?white:'#91efff'):(j<4?'#fff47b':'#ffbd39'))}
  })))
 }
-let bg,prevMode='',prevT=0,last=performance.now(),acc=0
+let bg,prevMode='',last=performance.now(),acc=0
 function draw(now){
  let elapsed=Math.min(.2,(now-last)/1000);last=now
  if(!online&&!home){acc+=elapsed;while(acc>=1/60){tick(g,true);acc-=1/60}}
  let p=g.p,a=g.a[me],sec=Math.ceil(g.t)
  if(prevMode!==g.mode){
- if(g.mode==='goal'){tone(660,.5);setTimeout(()=>tone(990,.6),130)}
- if(g.mode==='play'&&me>=0)sendKeys();if(g.mode==='play'||g.mode==='end')tone(1340,.45)
+ if(g.mode==='play'&&me>=0)sendKeys()
  prevMode=g.mode
  }
- let beep=g.mode==='count'?-Math.ceil(g.wait):sec
- if(beep!==prevT&&(g.mode==='count'||g.mode==='play'&&sec<=10))tone(800,.12)
- prevT=beep
  if(bg?.home!==home){
- sky(home?348:118);if(home){logo();rect(474,244,332,48,navy);txt('2  VS  2     •     아이스 하키',640,278,25);txt('C O D E L A B    /    라 온 제',640,55,18)}
+ sky(home?348:118);if(home){logo();rect(474,244,332,48,navy);txt('2  VS  2     •     아이스 하키',640,278,25)}
  bg=document.createElement('canvas');bg.width=1280;bg.height=720;bg.home=home;bg.getContext('2d').drawImage($('ice'),0,0)
  }
  ctx.drawImage(bg,0,0)
@@ -170,13 +177,14 @@ function draw(now){
  requestAnimationFrame(draw)
 }
 function startGame(){
- wake();home=false;g=game();$('solo').hidden=true
+ $('start').blur();home=false;g=game();$('solo').hidden=true
  if(shared){g.coop=true;g.names=['P1','P2','폭스 AI','루비 AI']}
  cam=(FIELD.width-1280)/2;keys={};$('start').hidden=true;$('pause').hidden=false;$('pause').textContent='Ⅱ 일시정지'
 }
 $('start').onclick=startGame
 $('pause').hidden=true
 $('pause').onclick=()=>{
+ $('pause').blur()
  if(g.mode==='end')return
  if(g.mode==='paused'){g.mode=g.before;$('pause').textContent='Ⅱ 일시정지'}
  else{g.before=g.mode;g.mode='paused';$('pause').textContent='▶ 계속하기'}
@@ -192,6 +200,7 @@ function sendKeys(){
  else input(g,me,k)
 }
 for(let type of ['keydown','keyup'])addEventListener(type,e=>{
+ if(controls.open||e.target.closest('button,a')&&['Space','Enter'].includes(e.code))return
  if(e.target.tagName==='INPUT'||e.repeat)return
  let down=type==='keydown'
  if(shared&&e.code==='Enter'&&!home&&g.mode!=='end'){

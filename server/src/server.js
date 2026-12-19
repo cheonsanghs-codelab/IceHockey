@@ -37,7 +37,10 @@ function act(r,b,admin,now){
  let g=r.g
  const {op}=b
  if(admin){
- if(op==='setup'){
+ if(op==='screen'){
+ if(g.mode!=='lobby'||r.seats.some(Boolean)||typeof b.local!=='boolean')return '빈 대기실에서만 전환할 수 있습니다.'
+ r.local=b.local
+ }else if(op==='setup'){
  if(g.mode!=='lobby'||r.seats.some(Boolean))return '빈 대기실에서 변경할 수 있습니다.'
  if(!Number.isInteger(b.time)||b.time<10||b.time>600)return '경기 시간은 10~600초입니다.'
  if(b.one!==undefined&&typeof b.one!=='boolean'||b.one&&b.coop)return '경기 모드를 확인하세요.'
@@ -85,7 +88,7 @@ function act(r,b,admin,now){
  }
 }
 function report(r,admin,b,now){
- return {supportsOne:true,g:r.g,seats:r.seats.map(s=>s?{online:onlineAt(s,now),ready:s.ready}:null),me:r.seats.findIndex(s=>s?.token===b.token),time:r.time,auto:r.auto,rank:r.rank,...(admin?{code:r.code}:{})}
+ return {local:!!r.local,supportsOne:true,g:r.g,seats:r.seats.map(s=>s?{online:onlineAt(s,now),ready:s.ready}:null),me:r.seats.findIndex(s=>s?.token===b.token),time:r.time,auto:r.auto,rank:r.rank,...(admin?{code:r.code}:{})}
 }
 // One authoritative rink. Only state transitions and periodic recovery points touch storage.
 export class Rink {
@@ -116,7 +119,9 @@ export class Rink {
    this.broadcast()
   }catch{console.error('D1 result pending')}
  }
- fetch(){
+ fetch(req){
+  if(new URL(req.url).pathname==='/screen')return reply({local:!!this.r.local})
+
   if(this.peers.size>=40)return new Response('Busy',{status:503})
   const [client,ws]=Object.values(new WebSocketPair())
   ws.accept()
@@ -185,6 +190,7 @@ export class Rink {
   const admin=!!this.env.RINK_ADMIN&&b.key===this.env.RINK_ADMIN
   const seated=typeof b.token==='string'&&r.seats.some(s=>s&&s.token===b.token)
   if(!admin&&(!b.token||(!seated&&b.code!==r.code)))return answer({error:b.token?'초대 코드를 확인하세요.':'관리자 키를 확인하세요.'},403)
+  if(!admin&&r.local)return answer({error:'로컬 연습 중입니다. 게임 화면을 새로고침하세요.'},409)
   p.last=now
   if(!admin&&!seated&&b.op==='check')return answer({names:r.g.names,n:r.g.n,one:!!r.one,count:r.seats.length,mode:r.g.mode})
   if(!admin&&!seated&&b.op!=='join')return answer({error:'좌석이 해제되었습니다.'},409)
@@ -203,8 +209,13 @@ export class Rink {
  }
 }
 export default {async fetch(req,env){
- const path=new URL(req.url).pathname.replace(/\/$/,'')||'/'
+ let path=new URL(req.url).pathname.replace(/\/$/,'')||'/'
  try{
+ if(req.method==='GET'&&['/','/index.html','/practice','/practice.html'].includes(path)){
+ const room=env.RINK.get(env.RINK.idFromName('festival'))
+ const {local}=await (await room.fetch('https://internal/screen')).json()
+ path=local?'/practice.html':'/index.html'
+ }
  if(req.method==='GET'&&Object.hasOwn(assets,path))return new Response(assets[path],{headers:{...headers,'content-type':path.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8'}})
  if(path==='/ws'){
  if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket'||req.headers.get('Origin')!==new URL(req.url).origin)return reply({},403)
