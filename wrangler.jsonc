@@ -1,5 +1,5 @@
 {
- "name":"ice-rush",
+ "name":"icehockey",
  "main":"server/dist/server/index.js",
  "compatibility_date":"2025-04-01",
  "durable_objects":{"bindings":[{"name":"RINK","class_name":"Rink"}]},
