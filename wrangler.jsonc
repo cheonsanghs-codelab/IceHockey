@@ -4,5 +4,5 @@
  "compatibility_date":"2025-04-01",
  "durable_objects":{"bindings":[{"name":"RINK","class_name":"Rink"}]},
  "migrations":[{"tag":"v1","new_sqlite_classes":["Rink"]}],
- "d1_databases":[{"binding":"DB","database_name":"ice-rush-db","database_id":"YOUR_D1_DATABASE_ID"}]
+ "d1_databases":[{"binding":"DB","database_name":"icehockey","database_id":"5bbe23f6-8a72-4e76-8021-3448c9f275b3"}]
 }
