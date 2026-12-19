@@ -14,7 +14,7 @@ const live=g=>!['lobby','end'].includes(g.mode)
 const onlineAt=(s,now)=>!!s&&now-s.seen<6500
 function connected(r,now){return r.seats.every(s=>onlineAt(s,now))}
 function start(r,now){
- const old=r.g,g=r.g=game(r.time,r.one)
+ const old=r.g,g=r.g=game(r.time,r.one,r.solo||r.coop)
  Object.assign(g,{solo:!!r.solo,coop:r.coop,n:old.n,names:old.names,id:++r.serial})
  r.last=now;r.seats.forEach(s=>s.ready=false)
 }
@@ -207,7 +207,7 @@ export class Rink {
    r.seats.forEach((s,i)=>{
     if(s)members[Math.floor(i/teamSize(g))].push({name:g.names[i],phone:s.phone||null})
    })
-   r.pending={members,solo:!!g.solo,id:g.id,n:g.n,s:g.s,at:now,one:!!g.one,coop:g.coop,rank:r.rank&&!g.invalid,status}
+   r.pending={members,aiLevel:g.aiLevel,solo:!!g.solo,id:g.id,n:g.n,s:g.s,at:now,one:!!g.one,coop:g.coop,rank:r.rank&&!g.invalid,status}
    g.status='결과 저장 중'
    this.store.setAlarm(now+100)
   }

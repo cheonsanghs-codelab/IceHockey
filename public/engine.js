@@ -5,10 +5,35 @@ const clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.
 function teamSize(g){return g.one?1:2}
 function face(g){
  g.p={x:FIELD.width/2,y:FIELD.centerY,u:0,v:0,o:-1}
- g.a=Array.from({length:teamSize(g)*2},(_,i)=>({i,x:g.one?[608,928][i]:[608,432,928,1104][i],y:g.one?FIELD.centerY:i%2?503:297,u:0,v:0,dx:i<teamSize(g)?1:-1,dy:0,cd:0,hit:0,dash:0,lock:0,ban:0,swing:0,c:null,k:[0,0,false]}))
+ // The server snapshot carries the generator state so predicted faceoffs agree.
+ if(!Number.isInteger(g.spawnSeed))g.spawnSeed=1
+ function draw(lo,hi){
+  g.spawnSeed=(Math.imul(1664525,g.spawnSeed)+1013904223)>>>0
+  return lo+Math.floor((hi-lo+1)*g.spawnSeed/4294967296)
+ }
+ const size=teamSize(g),side=draw(0,1)?1:-1
+ const spots=[{x:draw(136,245),y:side*draw(0,122)}]
+ if(size===2)spots.push({x:draw(356,470),y:-side*draw(32,146)})
+ // Opposing teams have equal distances to the puck. Randomize who takes the front.
+ g.a=[]
+ for(const direction of [1,-1]){
+  const order=size===2&&draw(0,1)?[1,0]:size===2?[0,1]:[0]
+  for(const j of order){
+   const spot=spots[j]
+   g.a.push({i:g.a.length,x:g.p.x-direction*spot.x,y:g.p.y+direction*spot.y,
+    u:0,v:0,dx:direction,dy:0,cd:0,hit:0,dash:0,lock:0,ban:0,swing:0,c:null,k:[0,0,false]})
+  }
+ }
 }
-function game(t=120,one=false){
- let g={one,t,s:[0,0],mode:'count',wait:3,n:['블루 펭귄','레드 폭스'],names:['나','루나','폭스','루비'],id:0}
+const AI_LEVELS=[
+ {speed:.82,interval:8,tackle:92,shoot:330,charge:.42},
+ {speed:1,interval:4,tackle:115,shoot:504,charge:.61},
+ {speed:1.08,interval:1,tackle:133,shoot:620,charge:.78}
+]
+function aiProfile(g){return AI_LEVELS[g.aiLevel]||AI_LEVELS[1]}
+function game(t=120,one=false,bots=false){
+ let g={one,t,spawnSeed:Math.floor(Math.random()*4294967296),s:[0,0],mode:'count',wait:3,n:['블루 펭귄','레드 폭스'],names:['나','루나','폭스','루비'],id:0}
+ if(bots)g.aiLevel=Math.floor(Math.random()*AI_LEVELS.length)
  face(g);return g
 }
 function power(c){let t=clamp(c/CHARGE,0,1);return MAX_SHOT*(t<.25?.25+.6*t:.2+.8*t)}
@@ -32,6 +57,10 @@ function input(g,i,k){
  }
 }
 function ai(g){
+ const level=aiProfile(g)
+ const frame=g.aiFrame||0
+ g.aiFrame=frame+1
+ if(frame%level.interval!==0)return
  let p=g.p
  for(let a of g.a.slice(g.coop?2:1)){
  let i=a.i,d=i<teamSize(g)?1:-1,own=p.o===i,ally=p.o>=0&&Math.floor(p.o/teamSize(g))===Math.floor(i/teamSize(g))
@@ -39,10 +68,10 @@ function ai(g){
  if(own){
  target={x:FIELD.width/2+d*708,y:FIELD.centerY}
  press=true
- if(Math.abs(a.y-FIELD.centerY)<78&&Math.abs(target.x-a.x)<504&&a.c>CHARGE*.61){input(g,i,[d,0,false]);continue}
+ if(Math.abs(a.y-FIELD.centerY)<78&&Math.abs(target.x-a.x)<level.shoot&&a.c>CHARGE*level.charge){input(g,i,[d,0,false]);continue}
  }else if(ally)target={x:clamp(p.x+d*220,180,FIELD.width-180),y:p.y>FIELD.centerY?265:535}
  else if(!g.one&&i%2&&dist(g.a[i-1],p)<dist(a,p)-30)target={x:FIELD.width/2-d*532,y:clamp(p.y,310,490)}
- else press=p.o>=0&&dist(a,p)<133&&!a.cd
+ else press=p.o>=0&&dist(a,p)<level.tackle&&!a.cd
  let x=target.x-a.x,y=target.y-a.y
  input(g,i,[Math.abs(x)>10?Math.sign(x):0,Math.abs(y)>10?Math.sign(y):0,press])
  }
@@ -78,6 +107,7 @@ function tick(g,bots=false){
  }else if(!a.hit){
  if(h&&!a.lock){a.dx=x/h;a.dy=y/h}
  let speed=h&&!a.lock?(a.c===null?SKATE:SKATE*.7):0
+ if(bots&&a.i>=teamSize(g))speed*=aiProfile(g).speed
  a.u+=(speed*a.dx-a.u)*(speed?.17:.072);a.v+=(speed*a.dy-a.v)*(speed?.17:.072)
  a.x+=a.u*dt;a.y+=a.v*dt
  }

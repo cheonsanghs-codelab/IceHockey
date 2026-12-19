@@ -14,6 +14,9 @@ function map(g){
  for(let a of g.a){let x=a.x/2,y=a.y/2-62;dot(x,y,17,'#092342');dot(x,y,14,a.i<(g.one?1:2)?'#1664e7':'#e53652');c.fillStyle='#fff';c.font='bold 16px system-ui';c.textAlign='center';c.fillText(a.i+1,x,y+6)}
  dot(g.p.x/2,g.p.y/2-62,9,'white');dot(g.p.x/2,g.p.y/2-62,7,'#0a1932')
 }
+function difficulty(g){
+ return Number.isInteger(g.aiLevel)?' · AI '+['쉬움','보통','어려움'][g.aiLevel]:''
+}
 function numberText(value){
  return value?value.replace(/^(01\d)(\d{3,4})(\d{4})$/,'$1-$2-$3'):'미기록'
 }
@@ -32,7 +35,7 @@ async function historyList(){
  if(version!==historyVersion)return
  records=latest
  $('clearHistory').disabled=!records.length||deleting
- $('history').innerHTML=records.length?'<table><tr><th>경기 결과 및 참가자</th><th>관리</th></tr>'+records.map(r=>'<tr><td><small>'+new Date(r.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+(r.solo?' · 싱글 1vs1':'')+' · '+r.status+'</small><details><summary>'+r.n[0]+'　'+r.s.join(' : ')+'　'+r.n[1]+' · 팀원 보기</summary>'+teamRecord(r,0)+teamRecord(r,1)+'<small>경기 #'+r.id+'</small></details></td><td><button class="danger" data-delete="'+r.id+'">삭제</button></td></tr>').join('')+'</table>':'<p>종료된 경기가 없습니다.</p>'
+ $('history').innerHTML=records.length?'<table><tr><th>경기 결과 및 참가자</th><th>관리</th></tr>'+records.map(r=>'<tr><td><small>'+new Date(r.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+(r.solo?' · 싱글 1vs1':'')+difficulty(r)+' · '+r.status+'</small><details><summary>'+r.n[0]+'　'+r.s.join(' : ')+'　'+r.n[1]+' · 팀원 보기</summary>'+teamRecord(r,0)+teamRecord(r,1)+'<small>경기 #'+r.id+'</small></details></td><td><button class="danger" data-delete="'+r.id+'">삭제</button></td></tr>').join('')+'</table>':'<p>종료된 경기가 없습니다.</p>'
 }
 async function removeRecords(record){
  if(deleting||!key)return
@@ -86,7 +89,7 @@ function render(d){
  if(!modeProtocol)msg('서버 버전이 다릅니다. 운영실과 서버를 함께 업데이트하세요.')
  const {g,seats}=d,n=seats.filter(s=>s?.online).length,full=n===seats.length,lobby=g.mode==='lobby',end=g.mode==='end',active=!lobby&&!end
  const t=Math.ceil(g.t)
- for(let [k,v] of Object.entries({blue:g.n[0],red:g.n[1],b:g.s[0],r:g.s[1],clock:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),phase:phase[g.mode],kind:(g.solo?'싱글플레이 (1vs1 · AI)':g.one?'2인 멀티 (1vs1)':g.coop?'청팀 2인 협동':'4인 멀티 (2vs2)')+' · '+(d.rank?'정식':'연습'),state:g.id?'경기 #'+g.id:'대기실',count:n+' / '+seats.length+'명 접속',hint:g.solo?(d.auto?'청팀 한 명이 준비하면 AI와 경기가 시작됩니다.':'청팀 한 명을 배정한 후 경기 시작을 누르세요.'):d.auto?'모두 준비하면 자동 시작합니다. 인원이 차면 준비 전에도 직접 시작할 수 있습니다.':'참가자가 모두 접속하면 운영자가 시작할 수 있습니다.'}))$(k).textContent=v
+ for(let [k,v] of Object.entries({blue:g.n[0],red:g.n[1],b:g.s[0],r:g.s[1],clock:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),phase:phase[g.mode],kind:(g.solo?'싱글플레이 (1vs1 · AI)':g.one?'2인 멀티 (1vs1)':g.coop?'청팀 2인 협동':'4인 멀티 (2vs2)')+' · '+(d.rank?'정식':'연습')+difficulty(g),state:g.id?'경기 #'+g.id:'대기실',count:n+' / '+seats.length+'명 접속',hint:g.solo?(d.auto?'청팀 한 명이 준비하면 AI와 경기가 시작됩니다.':'청팀 한 명을 배정한 후 경기 시작을 누르세요.'):d.auto?'모두 준비하면 자동 시작합니다. 인원이 차면 준비 전에도 직접 시작할 수 있습니다.':'참가자가 모두 접속하면 운영자가 시작할 수 있습니다.'}))$(k).textContent=v
  const namesKey=JSON.stringify(g.n)
  if(namesKey!==namesSig){
   $('blueName').value=g.n[0];$('redName').value=g.n[1];namesSig=namesKey

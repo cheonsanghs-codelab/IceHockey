@@ -62,3 +62,9 @@ Record Manager 버전에서 업데이트할 때 public/admin.html, public/admin.
 
 ## F11 전체화면
 Solo Fix 버전에서 public/index.html을 교체한 후 재배포하세요. F11로 전체화면에 들어가면 도움말은 경기장 우측 상단에 표시됩니다. 화면 비율에 따라 여백이 있을 수 있습니다. 다시 F11을 누르면 일반 창으로 돌아옵니다.
+
+## 무작위 시작 위치
+F11 버전에서 public/engine.js를 교체하고 Worker를 다시 빌드 및 배포한 뒤 모든 게임 탭을 새로고침하세요. 시작, 재경기, 득점 후에만 팀별 대칭 위치를 추첨합니다. 2인 팀의 앞뒤 순서도 무작위입니다. 배치 검증은 node tools/faceoff.cjs로 실행합니다.
+
+## AI 난이도
+싱글과 협동전은 매 경기 시작 시 서버에서 쉬움, 보통, 어려움 중 하나를 동일 확률로 추첨합니다. 협동전 AI는 같은 난이도를 사용합니다. 운영실과 경기 기록에서 확인 가능합니다. 직전 무작위 배치 버전에서는 public/engine.js, public/admin.js, server/src/server.js를 함께 교체하고 재배포하세요. 기존 wrangler.jsonc는 유지하세요.
