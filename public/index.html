@@ -37,6 +37,15 @@ dialog h2{margin:0 0 20px;color:#91eeff}
 #help span{display:block;border-top:1px solid #324d76;padding:12px 0;line-height:1.8}
 dialog form{text-align:right;margin-top:12px}
 :focus-visible{outline:3px solid #ffdf54;outline-offset:2px}
+/* In fullscreen, anchor controls to the visible 16:9 rink. */
+html.rink-full main{position:relative;min-width:0;width:min(100vw,calc(100dvh * 16 / 9));margin:auto}
+.rink-full header{position:absolute;z-index:3;right:1.6%;top:2.4%;padding:0}
+.rink-full #guide{height:auto;padding:clamp(6px,1vh,14px) clamp(9px,1.2vw,24px);font-size:clamp(13px,1.15vw,22px);background:#0b224a;border:2px solid #9ceaff}
+.rink-full #guide:hover{background:#1e4980}
+.rink-full #panel:not([hidden]){position:absolute;z-index:2;bottom:3%;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;padding:6px 14px;margin:0;border:1px solid #82ddff;border-radius:4px}
+.rink-full #who{overflow-wrap:anywhere}
+.rink-full #msg:not(:empty){position:absolute;z-index:3;top:16%;left:50%;transform:translateX(-50%);background:#071631;padding:8px 14px}
+@media(max-height:580px){.rink-full #panel:not([hidden]){font-size:13px;bottom:1%;padding:2px}}
 </style>
 <main><header>
 <button id="guide" aria-haspopup="dialog" aria-controls="controls">도움말</button>
@@ -54,6 +63,22 @@ dialog form{text-align:right;margin-top:12px}
 <span><kbd>Space</kbd>　길게 눌렀다 떼면 슛</span>
 <span><kbd>Space</kbd>　퍽이 없을 때 누르면 태클</span></div>
 <form method="dialog"><button autofocus>닫기</button></form></dialog></main>
+<script>
+// F11 may resize the browser without setting document.fullscreenElement.
+const fullDisplay=window.matchMedia('(display-mode: fullscreen)')
+function fitRink(){
+ const ratio=window.devicePixelRatio||1
+ const fillsScreen=Math.abs(innerHeight*ratio-screen.height*ratio)<=2 &&
+                   Math.abs(innerWidth*ratio-screen.width*ratio)<=2
+ document.documentElement.classList.toggle('rink-full',
+  !!document.fullscreenElement||fullDisplay.matches||fillsScreen)
+}
+fullDisplay.addEventListener('change',fitRink)
+document.addEventListener('fullscreenchange',fitRink)
+window.addEventListener('resize',fitRink)
+window.addEventListener('pageshow',fitRink)
+fitRink()
+</script>
 <script src="engine.js"></script>
 <script src="view.js"></script>
 <script src="socket.js"></script>

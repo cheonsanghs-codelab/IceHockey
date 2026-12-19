@@ -59,3 +59,6 @@ Record Manager 버전에서 업데이트할 때 public/admin.html, public/admin.
 
 ## 싱글 설정 수정본
 이전 Solo 1vs1 버전에서는 public/admin.js와 server/src/server.js를 같은 커밋으로 교체하세요. 이전 버전과 설정 전송 방식이 다릅니다. 배포 완료 후 운영실에서 Ctrl+Shift+R을 누르세요.
+
+## F11 전체화면
+Solo Fix 버전에서 public/index.html을 교체한 후 재배포하세요. F11로 전체화면에 들어가면 도움말은 경기장 우측 상단에 표시됩니다. 화면 비율에 따라 여백이 있을 수 있습니다. 다시 F11을 누르면 일반 창으로 돌아옵니다.

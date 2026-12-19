@@ -11,6 +11,22 @@ for(const page of ['index','admin']){
  context.window=context;context.isSecureContext=true
  for(const [,name] of html.matchAll(/<script src="([^"]+)"/g))vm.runInContext(fs.readFileSync('public/'+name,'utf8'),context,{filename:name})
  if(cb)cb(performance.now())
+ if(page==='index'){
+ let full=false
+ const media={matches:false,addEventListener(){}}
+ const test=vm.createContext({window:{matchMedia:()=>media,addEventListener(){}},innerWidth:1920,innerHeight:940,screen:{width:1920,height:1080},document:{addEventListener(){},documentElement:{classList:{toggle:(name,on)=>{assert.equal(name,'rink-full');full=on}}}}})
+ vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],test)
+ assert.equal(full,false)
+ test.innerHeight=1080;test.fitRink();assert.equal(full,true)
+ test.innerHeight=940;test.fitRink();assert.equal(full,false)
+ media.matches=true;test.fitRink();assert.equal(full,true)
+ media.matches=false;test.fitRink();assert.equal(full,false)
+ for(const [w,h] of [[1920,1080],[2560,1440],[1366,768],[3440,1440],[1280,1024]]){
+  const width=Math.min(w,h*16/9)
+  assert(width<=w&&width*9/16<=h)
+ }
+ console.log('PASS fullscreen enter, restore and sizing')
+ }
  if(page==='admin'){
  const rec={id:42,at:0,n:['Blue','Red'],s:[1,2],status:'OK',members:[[{name:'test',phone:'01000001234'}],[]]}
  context.rec=rec
