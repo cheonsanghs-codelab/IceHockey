@@ -42,3 +42,11 @@ CREATE TABLE IF NOT EXISTS results (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
 ## 검증
 
 Node.js 24로 node tools/check.cjs 및 npm --prefix server test를 사용했습니다. D1 result pending은 의도한 저장 장애 테스트입니다. 모의 소켓과 SQLite로 30경기 연속 진행을 검사했습니다. 실제 행사 전 PC 4대에서 신청, 배정, 경기, 재접속, 결과 저장을 확인하세요.
+
+## 경기 기록 관리
+
+운영실 /admin → 경기 기록에서 해당 행의 삭제를 누른 뒤 경기 번호와 점수를 확인하세요. 전체 초기화는 목록에 표시되지 않는 과거 기록까지 포함한 저장 건수를 보여줍니다. 전체 초기화 문구를 그대로 입력하면 D1 results의 모든 기록이 삭제됩니다. 확인 중 건수나 최신 경기 번호가 바뀌면 취소됩니다.
+
+삭제된 경기의 팀원 정보와 점수는 이후 CSV 및 공개 순위에서 제외됩니다. 이미 다운로드한 CSV는 별도로 관리하세요. 진행 중인 경기, 저장 대기 중인 결과, 대기 명단과 배정 상태, 경기 설정은 유지됩니다. 운영실에서 삭제를 취소하거나 복구할 수 없습니다. 필요한 기록은 먼저 내보내세요.
+
+기존 Entry UI v2에서 업데이트할 때 public/admin.html, public/admin.js, server/src/server.js를 교체한 뒤 재배포하고 운영실을 새로고침하세요. 기존 wrangler.jsonc를 유지하세요.

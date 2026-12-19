@@ -23,11 +23,63 @@ function teamRecord(r,i){
  if(r.coop&&i===1)return team+'<br><small>AI</small>'
  return team+r.members[i].map(m=>'<div class="member">'+m.name+'<span>'+numberText(m.phone)+'</span></div>').join('')
 }
+let historyVersion=0,deleting=false
 async function historyList(){
+ const version=++historyVersion
  const res=await fetch('/api/admin/history',{headers:{authorization:'Bearer '+key}})
  if(!res.ok)throw Error('기록 조회 실패')
- records=await res.json()
- $('history').innerHTML=records.length?'<table><tr><th>경기 결과 및 참가자</th></tr>'+records.map(r=>'<tr><td><small>'+new Date(r.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · '+r.status+'</small><details><summary>'+r.n[0]+'　'+r.s.join(' : ')+'　'+r.n[1]+' · 팀원 보기</summary>'+teamRecord(r,0)+teamRecord(r,1)+'<small>경기 #'+r.id+'</small></details></td></tr>').join('')+'</table>':'<p>종료된 경기가 없습니다.</p>'
+ const latest=await res.json()
+ if(version!==historyVersion)return
+ records=latest
+ $('clearHistory').disabled=!records.length||deleting
+ $('history').innerHTML=records.length?'<table><tr><th>경기 결과 및 참가자</th><th>관리</th></tr>'+records.map(r=>'<tr><td><small>'+new Date(r.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · '+r.status+'</small><details><summary>'+r.n[0]+'　'+r.s.join(' : ')+'　'+r.n[1]+' · 팀원 보기</summary>'+teamRecord(r,0)+teamRecord(r,1)+'<small>경기 #'+r.id+'</small></details></td><td><button class="danger" data-delete="'+r.id+'">삭제</button></td></tr>').join('')+'</table>':'<p>종료된 경기가 없습니다.</p>'
+}
+async function removeRecords(record){
+ if(deleting||!key)return
+ deleting=true
+ const notice=$('historyNotice'),auth={authorization:'Bearer '+key}
+ $('clearHistory').disabled=true
+ $('export').disabled=true
+ notice.textContent=''
+ let committed=false
+ try{
+  let body
+  if(record){
+   const title=record.n[0]+' '+record.s.join(' : ')+' '+record.n[1]
+   if(!confirm('경기 #'+record.id+'\n'+title+'\n이 경기의 결과, 팀원 정보와 랭킹을 삭제할까요? 복구할 수 없습니다.'))return
+   body={scope:'one',id:record.id}
+  }else{
+   const summary=await fetch('/api/admin/history?summary',{headers:auth})
+   if(!summary.ok)throw Error('전체 기록 수를 확인하지 못했습니다.')
+   const {total,latest}=await summary.json()
+   if(!total){await historyList();notice.textContent='삭제할 기록이 없습니다.';return}
+   const answer=prompt('저장된 경기 '+total+'건의 결과와 팀원 정보, 랭킹을 모두 삭제합니다. 복구할 수 없습니다.\n계속하려면 “전체 초기화”를 입력하세요.')
+   if(answer!=='전체 초기화'){notice.textContent='초기화를 취소했습니다.';return}
+   body={scope:'all',total,latest,confirm:answer}
+  }
+  const res=await fetch('/api/admin/history',{method:'DELETE',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify(body)})
+  const result=await res.json()
+  if(!res.ok){
+   if(res.status===409)await historyList()
+   throw Error(result.error||'운영자 인증을 확인하세요.')
+  }
+  committed=true
+  historyVersion++
+  records=[];$('history').replaceChildren()
+  await historyList()
+  notice.textContent='경기 기록 '+result.deleted+'건을 삭제했습니다.'
+ }catch(e){
+  notice.textContent=committed?'삭제 완료. 목록을 다시 불러오려면 새로고침하세요.':e.message
+ }finally{
+  deleting=false
+  $('clearHistory').disabled=!records.length
+  $('export').disabled=false
+ }
+}
+$('clearHistory').onclick=()=>removeRecords(null)
+$('history').onclick=e=>{
+ const record=records.find(r=>r.id===Number(e.target.dataset.delete))
+ if(record)removeRecords(record)
 }
 function render(d){
  supportsOne=!!d.supportsOne

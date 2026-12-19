@@ -163,3 +163,36 @@ for(let match=0;match<30;match++){
 assert.equal(dbWrites,30)
 assert.equal(db.prepare('SELECT COUNT(*) AS n FROM results').first().n,initialRows+30)
 console.log('PASS 30 matches',{dbWrites,roomWrites:writes-baseWrites,pushes})
+// Exercise destructive operations only against the in-memory test database.
+const historyURL='https://example.test/api/admin/history'
+const auth={authorization:'Bearer '+env.RINK_ADMIN}
+async function remove(body,status,headers=auth,url=historyURL){
+ const res=await app.fetch(new Request(url,{method:'DELETE',headers,body:JSON.stringify(body)}),env)
+ assert.equal(res.status,status)
+ return res.json()
+}
+const summary=async()=> (await app.fetch(new Request(historyURL+'?summary',{headers:auth}),env)).json()
+const rankingList=async()=> (await app.fetch(new Request('https://example.test/api/rankings/ice-rush'),env)).json()
+const before=await summary(),one={scope:'one',id:before.latest}
+const all={scope:'all',...before,confirm:'전체 초기화'}
+await remove(one,403,{})
+await remove(all,403,{authorization:'Bearer wrong'})
+await remove(all,405,{},'https://example.test/api/rankings/ice-rush')
+await remove({scope:'all'},400)
+await remove({...one,id:'1 OR 1=1'},400)
+assert.deepEqual(await summary(),before)
+assert((await rankingList()).some(r=>r.matchId===one.id))
+assert.equal((await remove(one,200)).deleted,1)
+await remove(one,409)
+await remove(all,409)
+assert(!(await rankingList()).some(r=>r.matchId===one.id))
+assert.equal((await summary()).total,before.total-1)
+for(let i=1;i<=1010;i++)db.prepare('INSERT INTO results(id,data) VALUES(?,?)').bind(i,'{}').run()
+const state=JSON.stringify(arena.r)
+const current=await summary()
+assert(current.total>1000)
+assert.equal((await remove({...all,...current},200)).deleted,current.total)
+assert.deepEqual(await rankingList(),[])
+assert.deepEqual(await (await historyRequest(env.RINK_ADMIN)).json(),[])
+assert.equal(JSON.stringify(arena.r),state)
+console.log('PASS delete one, reset all including >1000 rows, auth, stale guard, rankings, room preserved')

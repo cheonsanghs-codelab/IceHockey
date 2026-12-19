@@ -249,6 +249,24 @@ export default {async fetch(req,env){
  if(path==='/api/admin/history'||path==='/api/rankings/ice-rush'){
  const hist=path.includes('admin')
  if(hist&&(!env.RINK_ADMIN||req.headers.get('authorization')!=='Bearer '+env.RINK_ADMIN))return reply({},403)
+ if(hist&&req.method==='DELETE'){
+  const body=await req.json().catch(()=>null)
+  const valid=n=>Number.isSafeInteger(n)&&n>0
+  let stmt
+  if(body?.scope==='one'&&valid(body.id)){
+   stmt=env.DB.prepare('DELETE FROM results WHERE id=?').bind(body.id)
+  }else if(body?.scope==='all'&&body.confirm==='전체 초기화'&&valid(body.total)&&valid(body.latest)){
+   // Refuse a stale confirmation if another operator or game changed the history.
+   stmt=env.DB.prepare('DELETE FROM results WHERE (SELECT COUNT(*) FROM results)=? AND (SELECT MAX(id) FROM results)=?').bind(body.total,body.latest)
+  }else return reply({error:'삭제 요청을 확인하세요.'},400)
+  const deleted=(await stmt.run()).meta.changes
+  if(!deleted)return reply({error:'경기 기록이 변경되었습니다. 목록을 확인하고 다시 시도하세요.'},409)
+  return reply({deleted})
+ }
+ if(req.method!=='GET')return reply({},405)
+ if(hist&&new URL(req.url).searchParams.has('summary')){
+  return reply(await env.DB.prepare('SELECT COUNT(*) AS total, MAX(id) AS latest FROM results').first())
+ }
  const rows=(await env.DB.prepare('SELECT data FROM results ORDER BY id DESC LIMIT 1000').all()).results.map(x=>JSON.parse(x.data))
  if(hist)return reply(rows)
  let list=rows.filter(m=>m.rank).flatMap(m=>m.n.map((teamName,i)=>({matchId:m.id,teamName,color:i?'red':'blue',goals:m.s[i],against:m.s[1-i]}))).sort((a,b)=>b.goals-a.goals||a.against-b.against)
