@@ -21,6 +21,7 @@ section{container-type:inline-size}
 .fields input::placeholder{color:#546981;font-weight:400}
 #gate p{font-size:13px;line-height:1.55;color:#bfd3ed;margin:14px 0;word-break:keep-all}
 #gate button,#rdy{color:#112449;background:#ffdf54;border:0;border-radius:3px;font-weight:800}
+#register{margin-top:16px}
 #gate button{display:flex;justify-content:center;align-items:center;gap:12px;width:100%;min-height:46px;font-size:17px}
 #gate button:hover,#rdy:hover{background:#ffed91}
 #waiting{text-align:center}#waiting strong{font-size:21px;color:#89eaff}
@@ -43,7 +44,7 @@ dialog form{text-align:right;margin-top:12px}
 <div id="panel"></div><div id="msg"></div>
 <section><canvas width="1280" height="720" id="ice"></canvas><form id="gate" autocomplete="off">
 <div id="signup"><h2><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="#81e6ff" d="M8 2h8v2h2v8H6V4h2zM5 14h14v2h3v6H2v-6h3z"/><path fill="#10254b" d="M8 7h8v3H8z"/><path fill="#ffdf54" d="M10 14h4v4h-4z"/></svg>참가자 정보</h2><div class="fields"><label>닉네임<input id="name" placeholder="1~12자 입력" maxlength="12" required></label><label>전화번호<input type="tel" id="phone" inputmode="tel" placeholder="010-0000-0000" maxlength="13" autocomplete="off" required></label></div>
-<p>닉네임과 전화번호 전체를 경기 기록에 저장합니다. 전화번호는 운영자만 조회하거나 CSV로 저장할 수 있습니다.</p>
+
 <button id="register">참가 신청<svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><path fill="currentColor" d="M0 0h4v2h2v2h2v2h2v2H8v2H6v2H4v2H0v-2h2v-2h2V8h2V6H4V4H2V2H0z"/></svg></button></div>
 <div id="waiting" hidden><strong id="waitingName"></strong><p>운영자가 팀을 배정하면 자동으로 입장합니다.</p><button id="cancelWait" type="button">신청 취소</button></div>
 <div id="warn" role="alert"></div></form></section>
