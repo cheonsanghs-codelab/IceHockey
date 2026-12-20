@@ -95,16 +95,35 @@ const sprite=[
 '   ####  ####   ',
 '  #wwd#  #dww#  ',
 '  #####  #####  ']
+const heroFrames=new Map()
+if(typeof Image!=='undefined'){
+ for(const team of ['blue','red'])for(const action of ['idle','dash','hit','swing','shot']){
+  const key=team+'-'+action,img=new Image()
+  img.onload=()=>heroFrames.set(key,img)
+  img.onerror=()=>console.warn('선수 이미지 로드 실패',img.src)
+  img.src='/assets/hero/'+key+'.png'
+ }
+}
 function player(a,scale=4,show=true){
  let x=Math.round(a.x),y=Math.round(a.y),r=a.i>=teamSize(g),c=r?red:blue
- let colors={'#':navy,b:c,l:r?'#ff9074':'#55ceff',d:r?'#ae2143':'#1844ae',D:navy,s:'#ffce97',w:white,p:'#f38875',' ':'#ffce97'}
- oval(x,y+3,scale*9,scale*2,'#4483b84d')
- ctx.save();ctx.translate(x,y);ctx.scale(a.dx<0?-scale:scale,scale)
- if(a.hit)ctx.rotate(-.38)
- if(a.dash)ctx.rotate(.18)
- sprite.forEach((row,j)=>[...row].forEach((k,i)=>{if(k!==' '||j===9&&i===7)rect(i-8,j-19+(j>16&&Math.abs(a.u)+Math.abs(a.v)>60&&i<8?Math.round(Math.sin(performance.now()/60)):0),1,1,colors[k])}))
- ctx.translate(6,-5);ctx.rotate(a.swing? (a.swing>.11?.9:-.6):-.18)
- rect(-1,-2,2,8,navy);rect(1,4,5,2,navy);rect(2,4,2,1,white);ctx.restore()
+ // Tackling also starts the swing timer. Show dash until movement ends.
+ const action=a.hit?'hit':a.dash?'dash':a.swing?(a.swing>.11?'swing':'shot'):'idle'
+ const frame=heroFrames.get((r?'red-':'blue-')+action)
+ if(frame){
+  // Blue faces right and red faces left. Feet are anchored at (80,105).
+  ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y)
+  ctx.scale((a.dx<0)!==r?-scale/4:scale/4,scale/4)
+  ctx.drawImage(frame,-80,-105,160,128);ctx.restore()
+ }else{
+  let colors={'#':navy,b:c,l:r?'#ff9074':'#55ceff',d:r?'#ae2143':'#1844ae',D:navy,s:'#ffce97',w:white,p:'#f38875',' ':'#ffce97'}
+  oval(x,y+3,scale*9,scale*2,'#4483b84d')
+  ctx.save();ctx.translate(x,y);ctx.scale(a.dx<0?-scale:scale,scale)
+  if(a.hit)ctx.rotate(-.38)
+  if(a.dash)ctx.rotate(.18)
+  sprite.forEach((row,j)=>[...row].forEach((k,i)=>{if(k!==' '||j===9&&i===7)rect(i-8,j-19+(j>16&&Math.abs(a.u)+Math.abs(a.v)>60&&i<8?Math.round(Math.sin(performance.now()/60)):0),1,1,colors[k])}))
+  ctx.translate(6,-5);ctx.rotate(a.swing? (a.swing>.11?.9:-.6):-.18)
+  rect(-1,-2,2,8,navy);rect(1,4,5,2,navy);rect(2,4,2,1,white);ctx.restore()
+ }
  if(!show)return
  rect(x-36,y-111,72,26,c);txt(g.solo?(a.i===0?'P1':'AI'):g.coop?(a.i<2?'P'+(a.i+1):'AI '+(a.i-1)):'COM'+(a.i+1),x,y-91,18)
  if(me===a.i){
