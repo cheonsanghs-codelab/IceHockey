@@ -1,3 +1,6 @@
+import {game,tick,input,teamSize} from './public/engine.js'
+import {standings} from './rank.js'
+
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const reply=(v,status=200)=>Response.json(v,{status,headers})
 function reset(r){
@@ -245,12 +248,16 @@ export class Rink {
 export default {async fetch(req,env){
  let path=new URL(req.url).pathname.replace(/\/$/,'')||'/'
  try{
- if(req.method==='GET'&&Object.hasOwn(assets,path))return new Response(assets[path],{headers:{...headers,'content-type':path.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8'}})
+ const url=new URL(req.url)
+ if(['/admin','/admin.html','/admin/index.html'].includes(url.pathname)){
+  url.pathname='/admin/'
+  return Response.redirect(url.href,302)
+ }
  if(path==='/ws'){
  if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket'||req.headers.get('Origin')!==new URL(req.url).origin)return reply({},403)
  return env.RINK.get(env.RINK.idFromName('festival')).fetch(req)
  }
- if(path==='/api/admin/history'||path==='/api/rankings/ice-rush'){
+ if(path==='/api/admin/history'||path==='/api/rankings/icehockey'||path==='/api/rankings/ice-rush'){
  const hist=path.includes('admin')
  if(hist&&(!env.RINK_ADMIN||req.headers.get('authorization')!=='Bearer '+env.RINK_ADMIN))return reply({},403)
  if(hist&&req.method==='DELETE'){
@@ -273,10 +280,9 @@ export default {async fetch(req,env){
  }
  const rows=(await env.DB.prepare('SELECT data FROM results ORDER BY id DESC LIMIT 1000').all()).results.map(x=>JSON.parse(x.data))
  if(hist)return reply(rows)
- let list=rows.filter(m=>m.rank).flatMap(m=>m.n.map((teamName,i)=>({matchId:m.id,teamName,color:i?'red':'blue',goals:m.s[i],against:m.s[1-i]}))).sort((a,b)=>b.goals-a.goals||a.against-b.against)
- list.forEach((a,i)=>{let b=list[i-1];a.rank=b&&a.goals===b.goals&&a.against===b.against?b.rank:i+1})
- return reply(list)
+ return reply(standings(rows))
  }
- return reply({},404)
+ if(path.startsWith('/api/')||!['GET','HEAD'].includes(req.method))return reply({},404)
+ return env.ASSETS.fetch(req)
  }catch(e){console.error(e.message);return reply({error:'서버 응답을 확인하고 다시 시도하세요.'},500)}
 }}

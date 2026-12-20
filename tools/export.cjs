@@ -1,12 +1,13 @@
 const fs=require('node:fs'),{createCanvas}=require('@napi-rs/canvas'),vm=require('node:vm')
 process.chdir(__dirname+'/../public')
-fs.mkdirSync('assets',{recursive:true})
-const source=['engine.js','view.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n')
+for(const dir of ['hero','background','items','audio','ui'])fs.mkdirSync('assets/'+dir,{recursive:true})
+const source=fs.readFileSync('game.js','utf8').split('// Registration and live game state')[0].replace(/^import .*$/m,'')
 function paint(file,w,h,cmd){
  const canvas=createCanvas(w,h)
- const context={window:{},location:{protocol:'file:'},document:{getElementById:id=>id==='ice'?canvas:{},createElement:()=>createCanvas(1280,720)},performance:{now:()=>0},requestAnimationFrame(){},addEventListener(){},setInterval(){}}
+ const context={...require('../public/engine.js'),window:{},location:{protocol:'file:'},document:{getElementById:id=>id==='ice'?canvas:{},createElement:()=>createCanvas(1280,720)},performance:{now:()=>0},requestAnimationFrame(){},addEventListener(){},setInterval(){}}
  vm.runInNewContext(source+'\n'+cmd,context)
- fs.writeFileSync('assets/'+file+'.png',canvas.toBuffer('image/png'))
+ const folder=({logo:'ui',snowfield:'background',rink:'background',puck:'items'})[file]||'hero'
+ fs.writeFileSync('assets/'+folder+'/'+file+'.png',canvas.toBuffer('image/png'))
 }
 paint('logo',880,170,'ctx.translate(-200,-75);logo()')
 paint('snowfield',1280,350,'sky(348)')
@@ -26,7 +27,7 @@ function wave(name,notes){
  for(let [f,d,s] of notes){let t=j/rate-s;if(t>=0&&t<d)y+=(t*f%1<.5?1:-1)*.038*(.0001/.038)**(t/d)}
  buf.writeInt16LE(Math.round(y*32767),44+j*2)
  }
- fs.writeFileSync('assets/'+name+'.wav',buf)
+ fs.writeFileSync('assets/audio/'+name+'.wav',buf)
 }
 wave('goal',[[660,.5,0],[990,.6,.13]])
 wave('whistle',[[1340,.45,0]])

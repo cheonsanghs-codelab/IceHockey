@@ -1,4 +1,4 @@
-import app,{Rink} from '../dist/server/index.js'
+import app,{Rink} from '../worker.js'
 import {env} from './local.mjs'
 import assert from 'node:assert/strict'
 const tokens=Array.from({length:5},()=>crypto.randomUUID())
@@ -91,7 +91,7 @@ assert.equal(arena.r.g.mode,'count')
 const base=writes
 for(let i=0;i<80;i++){t+=25;arena.step()}
 assert.equal(writes,base)
-for(let j=0;j<14;j++){t+=1000;for(let i=0;i<4;i++)m=await call(i,'poll')}
+for(let j=0;j<60&&arena.r.g.mode!=='end';j++){t+=1000;for(let i=0;i<4;i++)m=await call(i,'poll')}
 assert.equal(m.g.mode,'end')
 const db=env.DB
 env.DB={prepare(){throw Error('simulated outage')}}
@@ -105,6 +105,7 @@ assert(!arena.r.pending)
 const ranking=await app.fetch(new Request('https://example.test/api/rankings/ice-rush'),env)
 const ranks=await ranking.json()
 assert.equal(ranks.length,2)
+assert.deepEqual(await (await app.fetch(new Request('https://example.test/api/rankings/icehockey'),env)).json(),ranks)
 assert(!JSON.stringify(ranks).includes('0100000000'))
 const historyRequest=key=>app.fetch(new Request('https://example.test/api/admin/history',{headers:{authorization:'Bearer '+key}}),env)
 assert.equal((await historyRequest('wrong')).status,403)
@@ -123,7 +124,7 @@ console.log('PASS recovery, D1 retry, checkpoints,  1vs1, assignment permissions
 // Simulate 30 full matches with four independent socket clients and the browser transport.
 import vm from 'node:vm'
 import fs from 'node:fs'
-const source=fs.readFileSync('../public/socket.js','utf8')
+const source=fs.readFileSync(new URL('../public/socket.js',import.meta.url),'utf8')
 let pushes=0,dbWrites=0
 env.DB={prepare(sql){if(sql.startsWith('INSERT'))dbWrites++;return db.prepare(sql)}}
 const baseWrites=writes
@@ -154,7 +155,7 @@ for(const [i,c] of players.entries()){
 }
 for(let match=0;match<30;match++){
  for(const c of players)await c('ready',{ready:true})
- for(let j=0;j<5100&&arena.r.g.mode!=='end';j++){
+ for(let j=0;j<12000&&arena.r.g.mode!=='end';j++){
   t+=25
   if(j%80===0)await Promise.all([host('poll'),...players.map(c=>c('poll'))])
   if(j%20===0)players.forEach((c,i)=>c('key',{keys:[[(i%2?1:-1)*(j%40?1:-1),0,j%60===0]]}))

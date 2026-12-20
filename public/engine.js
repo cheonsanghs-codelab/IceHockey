@@ -139,4 +139,4 @@ function tick(g,bots=false){
  let near=g.a.filter(a=>!p.skip?.includes(a.i)&&!a.hit&&!a.ban&&!a.lock&&dist(a,p)<PICKUP).sort((a,b)=>dist(a,p)-dist(b,p))
  if(near.length)p.o=near[0].i
 }
-if(typeof module!=='undefined')module.exports={game,input,tick,power,FIELD}
+export {game,input,tick,power,FIELD,teamSize,clamp,MAX_SHOT}

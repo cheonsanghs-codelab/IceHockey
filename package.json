@@ -1,0 +1,8 @@
+{
+  "name": "icehockey-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/routes.mjs && node tests/check.cjs && node tests/faceoff.cjs && node tests/ai-levels.cjs && node tests/test.mjs"
+  }
+}

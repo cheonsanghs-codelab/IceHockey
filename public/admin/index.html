@@ -11,7 +11,7 @@ header{justify-content:flex-end}#historyNotice:not(:empty){padding:10px 0;color:
 #history td:last-child{width:1%;white-space:nowrap;vertical-align:top}
 #history button{padding:6px 10px}
 </style>
-<main><header><nav><a href="./index.html">경기 입장</a><button id="logout" hidden>로그아웃</button></nav></header>
+<main><header><nav><a href="/">경기 입장</a><button id="logout" hidden>로그아웃</button></nav></header>
 <form id="auth"><h1>경기 운영실</h1><label>관리자 키<input id="pass" type="password" required autocomplete="current-password"></label><button class="primary">로그인</button><div id="loginErr" role="alert"></div></form>
 <div id="desk" hidden>
 <div class="row"><h1>경기 운영실</h1><span id="status"></span></div>
@@ -25,4 +25,4 @@ header{justify-content:flex-end}#historyNotice:not(:empty){padding:10px 0;color:
 </div><div><section><div class="row"><h2>배정 대기</h2><small id="waitCount"></small></div><small>닉네임과 전화번호 끝 4자리를 확인한 후 팀을 지정하세요.</small><div id="waitList"></div></section>
 <section><div class="row"><h2>참가자</h2><small id="count"></small></div><div id="seats"></div><form id="teamNames"><label>청팀명<input id="blueName" required maxlength="12"></label><label>홍팀명<input id="redName" required maxlength="12"></label><button>팀명 저장</button></form></section>
 <section><h2>경기 설정</h2><form id="settings"><label>모드<select id="mode"><option value="solo">싱글플레이 (1vs1 · AI)</option><option value="one">2인 멀티 (1vs1)</option><option value="coop">2인 협동</option><option value="duel">4인 멀티 (2vs2)</option></select></label><label>경기 시간 (초)<input id="time" type="number" min="10" max="600" required></label><label>시작 방식<select id="auto"><option value="yes">모두 준비</option><option value="no">관리자 시작</option></select></label><label>기록<select id="rank"><option value="no">연습 경기</option><option value="yes">순위 등록</option></select></label><button>설정 적용</button></form><small>빈 대기실에서 변경할 수 있습니다. 싱글플레이와 협동전은 순위에서 제외됩니다.</small></section>
-</div></div></div></main><script src="socket.js"></script><script src="admin.js"></script></html>
+</div></div></div></main><script src="/socket.js"></script><script src="/admin/admin.js"></script></html>

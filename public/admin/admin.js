@@ -185,5 +185,5 @@ $('export').onclick=async()=>{
  try{await historyList()}catch{return msg('기록을 불러오지 못해 저장을 취소했습니다.')}
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([historyCSV(records)],{type:'text/csv;charset=utf-8'}))
- a.download='ice-rush.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ a.download='IceHockey.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }

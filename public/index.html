@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ICE RUSH · 코드랩</title>
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IceHockey · 코드랩</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#071631;color:#eefaff;font:16px system-ui,sans-serif;display:grid;min-height:100dvh;place-items:center}
 main{width:min(100%,1280px,calc((100dvh - 70px)*1.77778));min-width:min(100%,520px)}
@@ -79,8 +79,6 @@ window.addEventListener('resize',fitRink)
 window.addEventListener('pageshow',fitRink)
 fitRink()
 </script>
-<script src="engine.js"></script>
-<script src="view.js"></script>
-<script src="socket.js"></script>
-<script src="network.js"></script>
+<script src="/socket.js"></script>
+<script type="module" src="/game.js"></script>
 </html>
