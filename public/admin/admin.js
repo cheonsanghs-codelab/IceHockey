@@ -115,8 +115,8 @@ function render(d){
  clockGame=current
  $('timeControls').hidden=!active
  for(const [id,step] of timeSteps)$(id).disabled=!active||(step<0?g.t+step<=0:g.t>=600)
- const config=[d.variant,d.time,d.rank,d.auto,d.difficulty].join()
- if(sig!==config){$('difficulty').value=d.difficulty??'random';$('mode').value=d.variant||'';$('time').value=d.time;$('rank').value=d.rank?'yes':'no';$('auto').value=d.auto?'yes':'no';sig=config}
+ const config=[d.variant,d.time,d.rank,d.auto,d.difficulty,g.skin].join()
+ if(sig!==config){$('skin').value=g.skin??'classic';$('difficulty').value=d.difficulty??'random';$('mode').value=d.variant||'';$('time').value=d.time;$('rank').value=d.rank?'yes':'no';$('auto').value=d.auto?'yes':'no';sig=config}
  const occupied=!lobby||seats.some(Boolean)
  const locked=occupied||!modeProtocol
  for(let f of $('settings').elements)f.disabled=locked
@@ -172,7 +172,7 @@ $('settings').onsubmit=e=>{
  e.preventDefault()
  const variant=$('mode').value
  if(!modeProtocol||!['solo','one','coop','duel'].includes(variant))return msg('운영실과 서버를 함께 업데이트하세요.')
- action('setup',{variant,difficulty:$('difficulty').value,time:Number($('time').value),auto:$('auto').value==='yes',rank:$('rank').value==='yes'})
+ action('setup',{variant,skin:$('skin').value,difficulty:$('difficulty').value,time:Number($('time').value),auto:$('auto').value==='yes',rank:$('rank').value==='yes'})
 }
 for(let op of ['start','pause','resume','finish','void','next'])$(op).onclick=()=>{
  if(['finish','void','next'].includes(op)&&!confirm(({finish:'현재 점수로 경기를 종료할까요?',void:'기록을 순위에서 제외하고 종료할까요?',next:'배정된 참가자를 내보낼까요? 대기 명단은 유지됩니다.'})[op]))return

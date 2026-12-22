@@ -227,7 +227,7 @@ for(const difficulty of ['random','easy','normal','hard']){
  const config=await host('setup',{variant:'coop',difficulty,time:120,auto:false})
  assert.equal(config.difficulty,difficulty)
 }
-const selected=await host('setup',{variant:'solo',difficulty:'hard',time:10,auto:true,rank:true})
+const selected=await host('setup',{variant:'solo',skin:'winter',difficulty:'hard',time:10,auto:true,rank:true})
 assert.equal(selected.variant,'solo')
 for(const bad of [{variant:"solo",difficulty:"invalid"},{},{one:false,coop:false},{variant:'unknown'},{variant:'solo',coop:false}]){
  const sock={addEventListener(){},send(data){this.result=JSON.parse(data)}}
@@ -249,6 +249,7 @@ await host('assign',{uid:soloLobby.list[0].uid,i:0})
 const solo=await players[0]('ready',{ready:true})
 assert.equal(solo.g.mode,'count')
 assert.equal(solo.g.a.length,2)
+assert.equal(solo.g.skin,'winter')
 assert.equal(solo.g.aiLevel,2)
 assert(solo.g.solo)
 t+=3200
@@ -267,6 +268,7 @@ assert.deepEqual(savedSolo.members[1],[])
 assert.deepEqual(await rankingList(),[])
 const rematchAI=await players[0]('ready',{ready:true})
 assert.equal(rematchAI.g.mode,'count')
+assert.equal(rematchAI.g.skin,'winter')
 assert.equal(rematchAI.g.aiLevel,2)
 await host('void');await arena.alarm();await host('next')
 await host('setup',{variant:"one",time:120,auto:false,rank:true})

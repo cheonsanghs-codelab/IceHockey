@@ -5,7 +5,7 @@ for(const page of ['index','admin']){
  const drawn=[]
  class Image{set src(url){this.url=url;this.onload()}}
  let els=new Map(),cb
- const ctx=new Proxy({drawImage(img){drawn.push(img.url)},createLinearGradient:()=>({addColorStop(){}})},{get:(t,k)=>t[k]||(()=>{})})
+ const ctx=new Proxy({drawImage(img){drawn.push(img.url)},createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})},{get:(t,k)=>t[k]||(()=>{})})
  function element(){return {set innerHTML(s){for(const [,id] of String(s).matchAll(/id="([^"]+)"/g))els.set(id,element())},style:{},dataset:{},getContext:()=>ctx,addEventListener(){},replaceChildren(){},append(){},blur(){},showModal(){this.open=true},close(){this.open=false;this.onclose()},click(){this.onclick()}}}
  for(let [,id] of html.matchAll(/id="([^"]+)"/g))els.set(id,element())
  let document={getElementById:id=>els.get(id),createElement:element}
@@ -18,13 +18,15 @@ for(const page of ['index','admin']){
  }
  if(cb)cb(performance.now())
  if(page==='index'){
-  for(const [i,team] of [[0,'blue'],[2,'red']]){
-   for(const [action,state] of Object.entries({idle:{},blink:{},skate1:{u:90,k:[1,0,false]},skate2:{u:210,k:[1,0,false]},glide:{u:364,k:[1,0,false]},skid:{u:300},wind:{c:.04},charge:{c:.7},dash0:{dash:.2,swing:.25},dash:{dash:.1,swing:.15},hit0:{hit:.4},hit:{hit:.3},hit2:{hit:.2},getup:{hit:.05},shot:{swing:.14},swing:{swing:.2},over:{swing:.08},follow:{swing:.04},recover:{stop:.1}})){
-    const path='/assets/hero/'+team+'-'+action+'.png'
+  for(const [i,team] of [[0,'blue'],[2,'red'],[0,'snowman'],[2,'santa']]){
+   const winter=['snowman','santa'].includes(team)
+   vm.runInContext("g.skin='"+(winter?'winter':'classic')+"';preload("+winter+")",context)
+   for(const [action,state] of Object.entries({idle:{},blink:{},skate1:{u:90,k:[1,0,false]},skate2:{u:210,k:[1,0,false]},glide:{u:364,k:[1,0,false]},skid:{u:300},wind:{c:.04},charge:{c:.7},dash0:{dash:.2,swing:.25},dash:{dash:.1,swing:.15},hit0:{hit:.4},hit:{hit:.3},hit2:{hit:.2},getup:{},shot:{swing:.08},swing:{swing:.2},over:{swing:.04},follow:{swing:.14},recover:{stop:.1}})){
+    const path=(winter?'/assets/skins/':'/assets/hero/')+team+'-'+action+'.png'
     assert(fs.existsSync('public'+path))
-    context.performance={now:()=> (action==="blink"?4000:2500)-i*931}
+    context.poseState={blink:action==='blink'?-.1:1,getup:action==='getup'?.1:0,recover:action==='recover'?.1:0}
     drawn.length=0
-    vm.runInContext('player({...g.a['+i+'],...'+JSON.stringify(state)+'},4,false)',context)
+    vm.runInContext('player({...g.a['+i+'],...'+JSON.stringify(state)+'},4,false,poseState)',context)
     assert.deepEqual(drawn,[path])
    }
   }
@@ -68,6 +70,7 @@ for(const page of ['index','admin']){
  assert(vm.runInContext("waitHTML.includes('청팀 배정')&&waitHTML.includes('홍팀 배정')",context))
  vm.runInContext("action=(op,x)=>{window.sent=x};$('mode').value='solo';$('mode').onchange();$('difficulty').value='hard';$('settings').onsubmit({preventDefault(){}})",context)
  assert.equal(context.sent.variant,'solo')
+ assert.equal(context.sent.skin,'classic')
  assert.equal(context.sent.difficulty,'hard')
  assert(!els.get('difficulty').disabled)
  assert(!els.get('difficultyRow').hidden)

@@ -11,9 +11,9 @@ function paint(file,w,h,cmd){
  fs.writeFileSync('assets/'+folder+'/'+file+'.png',canvas.toBuffer('image/png'))
 }
 paint('logo',880,170,'ctx.translate(-200,-75);logo()')
-paint('snowfield',1280,350,'sky(348)')
+paint('snowfield',1280,350,'skyBack(348);aurora(0,348);sky(348)')
 paint('rink',1536,608,'ctx.translate(0,-112);rink()')
-paint('puck',40,32,"let p={x:20,y:17};"+source.split('\n').find(x=>x.includes('oval(p.x,p.y,16,11')))
+paint('puck',40,32,'puck(20,17)')
 for(let i of [0,2])for(let [action,props] of Object.entries({idle:'',swing:'swing:.2',shot:'swing:.05',dash:'dash:.15',hit:'hit:.4'})){
  paint((i?'red':'blue')+'-'+action,160,128,'player({...g.a['+i+'],x:80,y:105,'+props+'},4,false)')
 }

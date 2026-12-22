@@ -5,7 +5,7 @@ const headers={'cache-control':'no-store','x-content-type-options':'nosniff','re
 const reply=(v,status=200)=>Response.json(v,{status,headers})
 function reset(r){
  const g=r.g=game(r.time,r.one)
- g.mode='lobby';g.solo=!!r.solo;g.coop=r.coop;g.n=['블루 펭귄','레드 폭스'];g.names=r.solo?['','폭스 AI']:r.one?['','']:['','',...(r.coop?['폭스 AI','루비 AI']:['',''])]
+ g.skin=r.skin??'classic';g.mode='lobby';g.solo=!!r.solo;g.coop=r.coop;g.n=['블루 펭귄','레드 폭스'];g.names=r.solo?['','폭스 AI']:r.one?['','']:['','',...(r.coop?['폭스 AI','루비 AI']:['',''])]
  r.seats=Array.from({length:r.solo?1:r.coop||r.one?2:4},()=>null)
  r.before=null;r.last=Date.now()
 }
@@ -21,7 +21,7 @@ function start(r,now){
  const old=r.g,g=r.g=game(r.time,r.one,r.solo||r.coop)
  const fixed=difficulties.indexOf(r.difficulty)
  if((r.solo||r.coop)&&fixed>=0)g.aiLevel=fixed
- Object.assign(g,{solo:!!r.solo,coop:r.coop,n:old.n,names:old.names,id:++r.serial})
+ Object.assign(g,{skin:r.skin??'classic',solo:!!r.solo,coop:r.coop,n:old.n,names:old.names,id:++r.serial})
  r.last=now;r.seats.forEach(s=>s.ready=false)
 }
 function resume(r,now){
@@ -73,6 +73,8 @@ function act(r,b,admin,now){
   return '경기 모드를 확인할 수 없습니다. 운영실을 강력 새로고침하세요.'
  const difficulty=b.difficulty===undefined?(r.difficulty??'random'):b.difficulty
  if(difficulty!=='random'&&!difficulties.includes(difficulty))return 'AI 난이도를 확인하세요.'
+ if(b.skin!==undefined&&!['classic','winter'].includes(b.skin))return '캐릭터를 확인하세요.'
+ r.skin=b.skin??r.skin??'classic'
  r.difficulty=difficulty
  r.solo=b.variant==='solo'
  r.one=r.solo||b.variant==='one'
