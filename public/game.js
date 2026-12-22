@@ -98,18 +98,34 @@ const sprite=[
 '  #####  #####  ']
 const heroFrames=new Map()
 if(typeof Image!=='undefined'){
- for(const team of ['blue','red'])for(const action of ['idle','dash','hit','swing','shot']){
+ for(const team of ['blue','red'])for(const action of 'idle blink glide skate1 skate2 skid wind charge swing shot over follow recover dash0 dash hit0 hit hit2 getup'.split(' ')){
   const key=team+'-'+action,img=new Image()
   img.onload=()=>heroFrames.set(key,img)
   img.onerror=()=>console.warn('선수 이미지 로드 실패',img.src)
   img.src='/assets/hero/'+key+'.png'
  }
 }
+function heroPose(a,now){
+ if(a.hit>0)return a.hit>.34?'hit0':a.hit>.24?'hit':a.hit>.1?'hit2':'getup'
+ if(a.dash>0)return a.dash>.15?'dash0':'dash'
+ const rest=Math.max(a.stop||0,a.lock||0)
+ if(rest>0)return rest>.12?'skid':'recover'
+ if(a.c!=null)return a.c<.12?'wind':'charge'
+ if(a.swing>0)return a.swing>.17?'swing':a.swing>.105?'shot':a.swing>.055?'over':'follow'
+ if(a.ban>0)return 'recover'
+ const speed=Math.hypot(a.u,a.v)
+ if(speed>30){
+  if(!a.k[0]&&!a.k[1])return 'skid'
+  // Acceleration only. Sustained movement uses a single glide pose.
+  return speed<175?'skate1':speed<275?'skate2':'glide'
+ }
+ return (now+a.i*931)%4100>=3980?'blink':'idle'
+}
 function player(a,scale=4,show=true){
  let x=Math.round(a.x),y=Math.round(a.y),r=a.i>=teamSize(g),c=r?red:blue
- // Tackling also starts the swing timer. Show dash until movement ends.
- const action=a.hit?'hit':a.dash?'dash':a.swing?(a.swing>.11?'swing':'shot'):'idle'
- const frame=heroFrames.get((r?'red-':'blue-')+action)
+ const action=heroPose(a,performance.now())
+ const prefix=r?'red-':'blue-'
+ const frame=heroFrames.get(prefix+action)||heroFrames.get(prefix+'idle')
  if(frame){
   // Blue faces right and red faces left. Feet are anchored at (80,105).
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y)

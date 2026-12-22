@@ -19,14 +19,16 @@ for(const page of ['index','admin']){
  if(cb)cb(performance.now())
  if(page==='index'){
   for(const [i,team] of [[0,'blue'],[2,'red']]){
-   for(const [action,state] of Object.entries({idle:{u:364,v:30},dash:{dash:.2,swing:.25},hit:{hit:.4},shot:{swing:.05},swing:{swing:.2}})){
+   for(const [action,state] of Object.entries({idle:{},blink:{},skate1:{u:90,k:[1,0,false]},skate2:{u:210,k:[1,0,false]},glide:{u:364,k:[1,0,false]},skid:{u:300},wind:{c:.04},charge:{c:.7},dash0:{dash:.2,swing:.25},dash:{dash:.1,swing:.15},hit0:{hit:.4},hit:{hit:.3},hit2:{hit:.2},getup:{hit:.05},shot:{swing:.14},swing:{swing:.2},over:{swing:.08},follow:{swing:.04},recover:{stop:.1}})){
     const path='/assets/hero/'+team+'-'+action+'.png'
     assert(fs.existsSync('public'+path))
+    context.performance={now:()=> (action==="blink"?4000:2500)-i*931}
     drawn.length=0
     vm.runInContext('player({...g.a['+i+'],...'+JSON.stringify(state)+'},4,false)',context)
     assert.deepEqual(drawn,[path])
    }
   }
+ context.performance=performance
  const run=s=>vm.runInContext(s,context)
  run("var calls=0, paintIce=rink;rink=()=>{calls++;paintIce()};bg=null")
  cb(performance.now());cb(performance.now())
