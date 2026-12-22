@@ -10,6 +10,12 @@
 header{justify-content:flex-end}#historyNotice:not(:empty){padding:10px 0;color:#ffdc95}
 #history td:last-child{width:1%;white-space:nowrap;vertical-align:top}
 #history button{padding:6px 10px}
+#timeControls{margin-top:16px;border-top:1px solid #28405b;padding-top:14px}
+#timeControls[hidden]{display:none}
+#timeControls form,#timeControls .steps{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#timeControls button{padding:8px 10px}
+#remaining{width:88px;margin:0}
+#timeControls small{display:block;margin-top:6px}
 </style>
 <main><header><nav><a href="/">경기 입장</a><button id="logout" hidden>로그아웃</button></nav></header>
 <form id="auth"><h1>경기 운영실</h1><label>관리자 키<input id="pass" type="password" required autocomplete="current-password"></label><button class="primary">로그인</button><div id="loginErr" role="alert"></div></form>
@@ -20,6 +26,13 @@ header{justify-content:flex-end}#historyNotice:not(:empty){padding:10px 0;color:
 <div id="score"><div><span id="blue"></span><b id="b"></b></div><div><span id="clock"></span><br><small id="phase"></small></div><div><span id="red"></span><b id="r"></b></div></div>
 <canvas width="768" height="276" id="rink"></canvas>
 <nav><button id="start" class="primary">경기 시작</button><button id="pause">일시정지</button><button id="resume">재개</button><button id="finish">종료</button><button id="void" class="danger">무효</button><button id="next">다음 경기</button></nav>
+<div id="timeControls" hidden>
+<div class="row"><div class="steps"><b>남은 시간</b>
+<button id="minus30">−30초</button><button id="minus10">−10초</button>
+<button id="plus10">+10초</button><button id="plus30">+30초</button></div>
+<form id="clockForm"><input id="remaining" type="number" min="1" max="600" step="1" placeholder="1~600" aria-label="남은 시간(초)" required>초
+<button class="primary">시간 설정</button></form></div>
+<small>현재 경기만 변경됩니다. 최대 10분까지 설정할 수 있습니다.</small></div>
 <div id="msg" role="status"></div><small id="hint"></small></section>
 <section><div class="row"><h2>경기 기록</h2><nav><button id="export">CSV 저장</button><button id="clearHistory" class="danger" disabled>전체 초기화</button></nav></div><div id="historyNotice" role="status"></div><div id="history"></div></section>
 </div><div><section><div class="row"><h2>배정 대기</h2><small id="waitCount"></small></div><small>닉네임과 전화번호 끝 4자리를 확인한 후 팀을 지정하세요.</small><div id="waitList"></div></section>

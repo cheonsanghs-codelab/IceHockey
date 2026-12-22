@@ -72,6 +72,17 @@ for(const page of ['index','admin']){
  assert(!('one' in context.sent))
  vm.runInContext("render({variant:'solo',g:{mode:'lobby',one:true,solo:true,t:120,n:['청','홍'],s:[0,0],names:['','AI'],a:[],p:{x:0,y:0}},seats:[null],list:[{uid:'test',name:'test',last4:'1234',online:true}]})",context)
  assert.equal(els.get('mode').value,'solo')
+ assert(els.get('timeControls').hidden)
+ vm.runInContext("render({variant:'one',g:{mode:'play',id:42,one:true,t:22,n:['청','홍'],s:[0,0],names:['',''],a:[],p:{x:0,y:0}},seats:[null,null],list:[]})",context)
+ assert(!els.get('timeControls').hidden)
+ assert(els.get('minus30').disabled)
+ els.get('plus10').click()
+ assert.equal(context.sent.id,42)
+ assert.equal(context.sent.seconds,10)
+ els.get('remaining').value='125'
+ els.get('clockForm').onsubmit({preventDefault(){}})
+ assert.equal(context.sent.kind,'set')
+ assert.equal(context.sent.seconds,125)
  assert(vm.runInContext("!waitHTML.includes('홍팀 배정')",context))
 
  }

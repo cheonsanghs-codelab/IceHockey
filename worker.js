@@ -42,7 +42,16 @@ function act(r,b,admin,now){
  let g=r.g
  const {op}=b
  if(admin){
- if(op==='names'){
+ if(op==='changeTime'){
+  if(!live(g)||b.id!==g.id)return '현재 진행 중인 경기를 확인하세요.'
+  if(b.kind==='set'){
+   if(!Number.isInteger(b.seconds)||b.seconds<1||b.seconds>600)return '남은 시간을 1~600초로 입력하세요.'
+   g.t=b.seconds
+  }else if(b.kind==='add'&&[-30,-10,10,30].includes(b.seconds)){
+   if(b.seconds<0&&g.t+b.seconds<=0)return '남은 시간보다 적게 줄이세요. 즉시 종료하려면 종료 버튼을 사용하세요.'
+   g.t=Math.min(600,g.t+b.seconds)
+  }else return '시간 조절 값을 확인하세요.'
+ }else if(op==='names'){
  const blue=clean(b.blue),red=clean(b.red)
  if(g.mode!=='lobby'||!blue||!red||blue===red)return '대기실에서 서로 다른 팀명을 1~12자로 입력하세요.'
  g.n=[blue,red]
