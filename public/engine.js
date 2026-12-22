@@ -1,6 +1,6 @@
 const FIELD={width:1536,height:720,centerY:400,goalX:55,goalHalf:108}
-const TACKLE_RADIUS=57.475, OVERLAP_RADIUS=60.5, PICKUP=44
-const SKATE=364, MAX_SHOT=1560, CHARGE=.8
+const TACKLE_X=72, TACKLE_Y=57.475, OVERLAP_RADIUS=60.5, PICKUP=44
+const SKATE=364, MIN_SHOT=520, MAX_SHOT=1560, CHARGE=.8
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function teamSize(g){return g.one?1:2}
 function face(g){
@@ -36,7 +36,7 @@ function game(t=120,one=false,bots=false){
  if(bots)g.aiLevel=Math.floor(Math.random()*AI_LEVELS.length)
  face(g);return g
 }
-function power(c){let t=clamp(c/CHARGE,0,1);return MAX_SHOT*(t<.25?.25+.6*t:.2+.8*t)}
+function power(c){let t=clamp(c/CHARGE,0,1);return t<.25?MIN_SHOT+(.4*MAX_SHOT-MIN_SHOT)*4*t:MAX_SHOT*(.2+.8*t)}
 function input(g,i,k){
  if(g.mode!=='play')return
  let a=g.a[i],p=g.p,prev=a.k[2];a.k=k
@@ -81,7 +81,9 @@ function tackle(g,a){
  const size=teamSize(g),blueTeam=a.i<size
  let b
  for(const other of g.a){
-  if((other.i<size)===blueTeam||other.hit||dist(a,other)>TACKLE_RADIUS+1e-9)continue
+  if((other.i<size)===blueTeam||other.hit)continue
+  const dx=(a.x-other.x)/TACKLE_X,dy=(a.y-other.y)/TACKLE_Y
+  if(dx*dx+dy*dy>1+1e-12)continue
   if(!b)b=other
   if(other.i===g.p.o){b=other;break}
  }
