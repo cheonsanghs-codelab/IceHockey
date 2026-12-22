@@ -9,9 +9,9 @@ function hit(x,y){
  tick(g)
  return g.p.o===0
 }
-assert(hit(72,0));assert(!hit(72.01,0))
-assert(hit(0,57.475));assert(!hit(0,57.48))
-assert(hit(60,20));assert(!hit(60,40))
+assert(hit(82.8,0));assert(!hit(82.81,0))
+assert(hit(0,66.09625));assert(!hit(0,66.10625))
+assert(hit(69,23));assert(!hit(69,46))
 assert.equal(power(0),520);assert.equal(power(.2),624);assert.equal(power(.8),1560)
 for(let i=1;i<=800;i++)assert(power(i/1000)>=power((i-1)/1000))
 const g=game(120,true)
@@ -19,3 +19,34 @@ g.mode='play';g.p.o=0
 input(g,0,[1,0,true]);input(g,0,[1,0,false])
 assert.equal(g.p.u,520)
 console.log('PASS tackle ellipse and pass speed')
+for(const bots of [false,true]){
+ for(const owner of [-1,0,1]){
+  const match=game(120,true)
+  Object.assign(match,{mode:'play',solo:bots,aiLevel:1,aiFrame:1})
+  match.p.o=owner
+  for(const a of match.a)a.k=[1,0,false]
+  tick(match,bots)
+  for(const a of match.a)assert(Math.abs(a.u/.17-(owner===a.i?364:418.6))<1e-6)
+ }
+}
+console.log('PASS off-puck speed for humans and AI')
+for(const distance of [60,88]){
+ const match=game(120,true)
+ match.mode='play'
+ const [a,b]=match.a
+ Object.assign(a,{x:500,y:400,u:200,v:80})
+ Object.assign(b,{x:500+distance,y:400})
+ match.p.o=1
+ input(match,0,[1,0,true])
+ tick(match)
+ assert.equal(match.p.o,0)
+ const {x,y}=a
+ input(match,0,[1,1,false])
+ for(let i=0;i<15;i++){
+  tick(match)
+  assert.deepEqual([a.u,a.v,a.x,a.y],[0,0,x,y])
+ }
+ tick(match)
+ assert(a.u>0&&a.v>0)
+}
+console.log('PASS tackle stop and held-key recovery')

@@ -1,6 +1,6 @@
 const FIELD={width:1536,height:720,centerY:400,goalX:55,goalHalf:108}
-const TACKLE_X=72, TACKLE_Y=57.475, OVERLAP_RADIUS=60.5, PICKUP=44
-const SKATE=364, MIN_SHOT=520, MAX_SHOT=1560, CHARGE=.8
+const TACKLE_X=82.8, TACKLE_Y=66.09625, OVERLAP_RADIUS=60.5, PICKUP=44
+const SKATE=364, OFF_PUCK=SKATE*1.15, MIN_SHOT=520, MAX_SHOT=1560, CHARGE=.8
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function teamSize(g){return g.one?1:2}
 function face(g){
@@ -91,6 +91,7 @@ function tackle(g,a){
  b.hit=.4;b.u=b.v=b.dash=0;b.c=null
  if(g.p.o===b.i)g.p.o=a.i
  a.dash=a.u=a.v=0
+ a.stop=.25
  return true
 }
 function goal(g,side,y){
@@ -114,9 +115,12 @@ function tick(g,bots=false){
  let [x,y]=a.k,h=Math.hypot(x,y)
  if(a.dash){
  if(!tackle(g,a)){a.x+=500*a.dx*dt;a.y+=500*a.dy*dt;a.u=a.v=0}
+ }else if(a.stop>0){
+ a.u=a.v=0
+ a.stop=Math.max(0,a.stop-dt-1e-10)
  }else if(!a.hit){
  if(h&&!a.lock){a.dx=x/h;a.dy=y/h}
- let speed=h&&!a.lock?(a.c===null?SKATE:SKATE*.7):0
+ let speed=h&&!a.lock?(p.o!==a.i?OFF_PUCK:a.c===null?SKATE:SKATE*.7):0
  if(bots&&a.i>=teamSize(g))speed*=aiProfile(g).speed
  a.u+=(speed*a.dx-a.u)*(speed?.17:.072);a.v+=(speed*a.dy-a.v)*(speed?.17:.072)
  a.x+=a.u*dt;a.y+=a.v*dt
