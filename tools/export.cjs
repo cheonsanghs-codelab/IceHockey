@@ -7,6 +7,7 @@ function paint(file,w,h,cmd){
  const context={...require('../public/engine.js'),window:{},location:{protocol:'file:'},document:{getElementById:id=>id==='ice'?canvas:{},createElement:()=>createCanvas(1280,720)},performance:{now:()=>0},requestAnimationFrame(){},addEventListener(){},setInterval(){}}
  vm.runInNewContext(source+'\n'+cmd,context)
  const folder=({logo:'ui',snowfield:'background',rink:'background',puck:'items'})[file]||'hero'
+ if(folder==='hero'&&fs.existsSync('assets/hero/'+file+'.png'))return
  fs.writeFileSync('assets/'+folder+'/'+file+'.png',canvas.toBuffer('image/png'))
 }
 paint('logo',880,170,'ctx.translate(-200,-75);logo()')

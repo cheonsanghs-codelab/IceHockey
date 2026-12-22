@@ -2,12 +2,14 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('nod
 process.chdir(__dirname+'/..')
 for(const page of ['index','admin']){
  const html=fs.readFileSync(page==='admin'?'public/admin/index.html':'public/index.html','utf8')
+ const drawn=[]
+ class Image{set src(url){this.url=url;this.onload()}}
  let els=new Map(),cb
- const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(t,k)=>t[k]||(()=>{})})
+ const ctx=new Proxy({drawImage(img){drawn.push(img.url)},createLinearGradient:()=>({addColorStop(){}})},{get:(t,k)=>t[k]||(()=>{})})
  function element(){return {set innerHTML(s){for(const [,id] of String(s).matchAll(/id="([^"]+)"/g))els.set(id,element())},style:{},dataset:{},getContext:()=>ctx,addEventListener(){},replaceChildren(){},append(){},blur(){},showModal(){this.open=true},close(){this.open=false;this.onclose()},click(){this.onclick()}}}
  for(let [,id] of html.matchAll(/id="([^"]+)"/g))els.set(id,element())
  let document={getElementById:id=>els.get(id),createElement:element}
- const context=vm.createContext({window:{isSecureContext:true},document,location:{protocol:'https:',pathname:'/'},navigator:{},crypto,sessionStorage:{},performance,requestAnimationFrame(f){cb=f},addEventListener(){},setInterval(){},fetch:async()=>({ok:true,headers:{get:()=>'application/json'}})})
+ const context=vm.createContext({Image,window:{isSecureContext:true},document,location:{protocol:'https:',pathname:'/'},navigator:{},crypto,sessionStorage:{},performance,requestAnimationFrame(f){cb=f},addEventListener(){},setInterval(){},fetch:async()=>({ok:true,headers:{get:()=>'application/json'}})})
  context.window=context;context.isSecureContext=true
  Object.assign(context,require('../public/engine.js'))
  for(const [,name] of html.matchAll(/<script (?:type="module" )?src="([^"]+)"/g)){
@@ -16,9 +18,33 @@ for(const page of ['index','admin']){
  }
  if(cb)cb(performance.now())
  if(page==='index'){
+  for(const [i,team] of [[0,'blue'],[2,'red']]){
+   for(const [action,state] of Object.entries({idle:{u:364,v:30},dash:{dash:.2,swing:.25},hit:{hit:.4},shot:{swing:.05},swing:{swing:.2}})){
+    const path='/assets/hero/'+team+'-'+action+'.png'
+    assert(fs.existsSync('public'+path))
+    drawn.length=0
+    vm.runInContext('player({...g.a['+i+'],...'+JSON.stringify(state)+'},4,false)',context)
+    assert.deepEqual(drawn,[path])
+   }
+  }
+ const run=s=>vm.runInContext(s,context)
+ run("var calls=0, paintIce=rink;rink=()=>{calls++;paintIce()};bg=null")
+ cb(performance.now());cb(performance.now())
+ assert.equal(run('calls'),1)
+ run("home=false;g.mode='play';me=0")
+ cb(performance.now());cb(performance.now())
+ assert.equal(run('calls'),2)
+ run("var oldInput=link.input,packets=[];online=inRoom=true;link.input=b=>{packets.push(b.keys[0]);return true};keys={KeyD:true};sendKeys();sendKeys()")
+ assert.equal(run('packets.length'),1)
+ run("keys={};link.input=()=>false;sendKeys()")
+ assert(run("retryKeys"))
+ run("link.input=b=>{packets.push(b.keys[0]);return true};sendKeys()")
+ assert.equal(run('JSON.stringify(packets)'), '[[1,0,false],[0,0,false]]')
+ run("link.input=oldInput;online=inRoom=false;home=true;g=game();rink=paintIce")
+ console.log('PASS rink cache, duplicate input and release retry')
  let full=false
  const media={matches:false,addEventListener(){}}
- const test=vm.createContext({window:{matchMedia:()=>media,addEventListener(){}},innerWidth:1920,innerHeight:940,screen:{width:1920,height:1080},document:{addEventListener(){},documentElement:{classList:{toggle:(name,on)=>{assert.equal(name,'rink-full');full=on}}}}})
+ const test=vm.createContext({Image,window:{matchMedia:()=>media,addEventListener(){}},innerWidth:1920,innerHeight:940,screen:{width:1920,height:1080},document:{addEventListener(){},documentElement:{classList:{toggle:(name,on)=>{assert.equal(name,'rink-full');full=on}}}}})
  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],test)
  assert.equal(full,false)
  test.innerHeight=1080;test.fitRink();assert.equal(full,true)

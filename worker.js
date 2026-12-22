@@ -76,7 +76,7 @@ function act(r,b,admin,now){
  }
  if(typeof b.token!=='string'||!/^[-a-f0-9]{36}$/.test(b.token))return '세션이 잘못되었습니다.'
  let i=r.seats.findIndex(s=>s?.token===b.token)
- const w=r.waiting.find(x=>x.token===b.token)
+ const w=i<0&&r.waiting.find(x=>x.token===b.token)
  if(w){
  if(op==='leave')r.waiting=r.waiting.filter(x=>x!==w)
  else w.seen=now

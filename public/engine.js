@@ -62,7 +62,8 @@ function ai(g){
  g.aiFrame=frame+1
  if(frame%level.interval!==0)return
  let p=g.p
- for(let a of g.a.slice(g.coop?2:1)){
+ for(let idx=g.coop?2:1;idx<g.a.length;idx++){
+ const a=g.a[idx]
  let i=a.i,d=i<teamSize(g)?1:-1,own=p.o===i,ally=p.o>=0&&Math.floor(p.o/teamSize(g))===Math.floor(i/teamSize(g))
  let target=p,press=false
  if(own){
@@ -77,8 +78,13 @@ function ai(g){
  }
 }
 function tackle(g,a){
- const candidates=g.a.filter(b=>(a.i<teamSize(g))!==(b.i<teamSize(g))&&!b.hit&&dist(a,b)<=TACKLE_RADIUS+1e-9)
- const b=candidates.find(b=>b.i===g.p.o)||candidates[0]
+ const size=teamSize(g),blueTeam=a.i<size
+ let b
+ for(const other of g.a){
+  if((other.i<size)===blueTeam||other.hit||dist(a,other)>TACKLE_RADIUS+1e-9)continue
+  if(!b)b=other
+  if(other.i===g.p.o){b=other;break}
+ }
  if(!b)return false
  b.hit=.4;b.u=b.v=b.dash=0;b.c=null
  if(g.p.o===b.i)g.p.o=a.i
@@ -90,16 +96,18 @@ function goal(g,side,y){
  g.s[side]++;g.scored=side;g.wait=2;g.mode='goal'
  return true
 }
+const countdownKeys=['cd','hit','lock','ban','swing']
+const puckDrag=.8**(1/60)
 function tick(g,bots=false){
  const dt=1/60,p=g.p
- if(['goal','count'].includes(g.mode)){
+ if(g.mode==='goal'||g.mode==='count'){
  if((g.wait-=dt)<1e-6){if(g.mode==='goal')face(g);g.mode='play'}return
  }
  if(g.mode!=='play')return
  if((g.t-=dt)<1e-6){g.t=0;g.mode='end';return}
  if(bots)ai(g)
  for(let a of g.a){
- for(let key of ['cd','hit','lock','ban','swing'])a[key]=Math.max(0,a[key]-dt-1e-10)
+ for(const key of countdownKeys)a[key]=Math.max(0,a[key]-dt-1e-10)
  if(a.c!==null)a.c=Math.min(CHARGE,a.c+dt)
  let [x,y]=a.k,h=Math.hypot(x,y)
  if(a.dash){
@@ -127,7 +135,7 @@ function tick(g,bots=false){
  }
  let old=p.x,oy=p.y
  p.x+=p.u*dt;p.y+=p.v*dt
- p.u*=.8**dt;p.v*=.8**dt
+ p.u*=puckDrag;p.v*=puckDrag
  if(p.y<138||p.y>664){p.y=clamp(p.y,138,664);p.v*=-.65;p.u*=.65}
  if(p.x<=FIELD.goalX||p.x>=FIELD.width-FIELD.goalX){
  let side=p.x<=FIELD.goalX?1:0,line=side?FIELD.goalX:FIELD.width-FIELD.goalX

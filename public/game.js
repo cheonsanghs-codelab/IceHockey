@@ -1,7 +1,8 @@
 import {game,input,tick,power,FIELD,teamSize,clamp,MAX_SHOT} from './engine.js'
 
 // Canvas rendering, controls and help
-const $=id=>document.getElementById(id),ctx=$('ice').getContext('2d'),navy='#10234b',white='#ffffff',yellow='#ffe34e',blue='#1364e6',red='#ef394c'
+const $=id=>document.getElementById(id),navy='#10234b',white='#ffffff',yellow='#ffe34e',blue='#1364e6',red='#ef394c'
+let ctx=$('ice').getContext('2d')
 let g=game(),me=0,home=true,online=false,cam=(FIELD.width-1280)/2,keys={},lost=false
 const controls=$('controls')
 
@@ -120,7 +121,7 @@ function player(a,scale=4,show=true){
   ctx.save();ctx.translate(x,y);ctx.scale(a.dx<0?-scale:scale,scale)
   if(a.hit)ctx.rotate(-.38)
   if(a.dash)ctx.rotate(.18)
-  sprite.forEach((row,j)=>[...row].forEach((k,i)=>{if(k!==' '||j===9&&i===7)rect(i-8,j-19+(j>16&&Math.abs(a.u)+Math.abs(a.v)>60&&i<8?Math.round(Math.sin(performance.now()/60)):0),1,1,colors[k])}))
+  sprite.forEach((row,j)=>[...row].forEach((k,i)=>{if(k!==' '||j===9&&i===7)rect(i-8,j-19,1,1,colors[k])}))
   ctx.translate(6,-5);ctx.rotate(a.swing? (a.swing>.11?.9:-.6):-.18)
   rect(-1,-2,2,8,navy);rect(1,4,5,2,navy);rect(2,4,2,1,white);ctx.restore()
  }
@@ -138,31 +139,51 @@ function logo(){
  if(v==='1'){let e=l===2?7:l===1?3:0;rect(231+86*i+(i>=3?42:0)+14*k+(6-j)*3-e,92+j*17-e+l*6,14+2*e,17+2*e,l===2?navy:l===1?'#2778cc':i<3?(j<4?white:'#91efff'):(j<4?'#fff47b':'#ffbd39'))}
  })))
 }
+// Render static scenery once per screen. Keep the entire rink for camera panning.
+function layer(width,height,paint){
+ const canvas=document.createElement('canvas')
+ canvas.width=width;canvas.height=height
+ const screen=ctx
+ try{ctx=canvas.getContext('2d');paint()}finally{ctx=screen}
+ return canvas
+}
+function scenery(){
+ const skyLayer=layer(1280,home?720:112,()=>{
+  sky(home?348:118)
+  if(home){
+   logo()
+   ctx.save();ctx.translate(0,255);ctx.scale(1280/FIELD.width,2/3);rink();ctx.restore()
+  }
+ })
+ const ice=home?null:layer(FIELD.width,608,()=>{ctx.translate(0,-112);rink()})
+ return {home,skyLayer,ice}
+}
+const depthOrder=[]
+const byDepth=(a,b)=>a.y-b.y
+const homeX=[338,176,942,1104],homeY=[505,563,505,563]
 let bg,prevMode='',last=performance.now(),acc=0
 function draw(now){
  let elapsed=Math.min(.2,(now-last)/1000);last=now
- if(online&&!lost&&now-lastSync<180&&!home){acc+=elapsed;while(acc>=1/60){tick(g,g.coop||g.solo);acc-=1/60}}
+ if(online&&!lost&&now-lastSync<180&&!home&&(g.mode==='play'||g.mode==='count'||g.mode==='goal')){acc+=elapsed;while(acc>=1/60){tick(g,g.coop||g.solo);acc-=1/60}}
 
  let p=g.p,a=g.a[me],sec=Math.ceil(g.t)
  if(prevMode!==g.mode){
  if(g.mode==='play'&&me>=0)sendKeys()
  prevMode=g.mode
  }
- if(bg?.home!==home){
- sky(home?348:118);if(home)logo()
- bg=document.createElement('canvas');bg.width=1280;bg.height=720;bg.home=home;bg.getContext('2d').drawImage($('ice'),0,0)
- }
- ctx.drawImage(bg,0,0)
+ if(bg?.home!==home)bg=scenery()
+ ctx.drawImage(bg.skyLayer,0,0)
  if(home){
- ctx.save();ctx.translate(0,255);ctx.scale(1280/FIELD.width,2/3);rink();ctx.restore()
- for(let i=0;i<4;i++)player({...g.a[i],x:[338,176,942,1104][i],y:[505,563,505,563][i]+Math.sin(now/300+i)*3},i%2?5:6,false)
+ for(let i=0;i<4;i++)player({...g.a[i],x:homeX[i],y:homeY[i]+Math.sin(now/300+i)*3},i%2?5:6,false)
  oval(640,525,22,12,navy);oval(640,520,21,9,'#425079')
  }else{
  let target=clamp((a?.x??FIELD.width/2)*.58+p.x*.42-640,0,FIELD.width-1280)
- cam+=(target-cam)*.11
- ctx.save();ctx.translate(-Math.round(cam),0);rink()
+ cam+=(target-cam)*(1-Math.pow(.89,60*Math.max(0,elapsed)))
+ ctx.save();ctx.translate(-Math.round(cam),0);ctx.drawImage(bg.ice,0,112)
  if(p.o<0)for(let j=4;j>0;j--)oval(p.x-j*p.u*.012,p.y-j*p.v*.012,13-j,9-j,'#418ec744')
- for(let b of [...g.a].sort((a,b)=>a.y-b.y))player(b)
+ depthOrder.length=g.a.length
+ for(let i=0;i<g.a.length;i++)depthOrder[i]=g.a[i]
+ for(const b of depthOrder.sort(byDepth))player(b)
  oval(p.x,p.y,16,11,navy);oval(p.x,p.y-5,15,8,'#384971');rect(p.x-7,p.y-8,12,3,white)
  if(p.o>=0)oval(p.x,p.y,20,16,p.o<teamSize(g)?blue:red,3)
  ctx.restore()
@@ -188,21 +209,27 @@ function draw(now){
 }
 function sendKeys(){
  let k=[+(keys.KeyD||keys.ArrowRight||false)-(keys.KeyA||keys.ArrowLeft||0),+(keys.KeyS||keys.ArrowDown||false)-(keys.KeyW||keys.ArrowUp||0),!!keys.Space]
- if(online){if(me>=0&&g.mode==="play"){input(g,me,k);command("key",{k})}}
+ if(!online||lost||me<0||g.mode!=='play')return
+ const current=g.a[me].k
+ if(current[0]!==k[0]||current[1]!==k[1]||current[2]!==k[2])input(g,me,k)
+ command('key',{k})
 
 }
 for(let type of ['keydown','keyup'])addEventListener(type,e=>{
+ if(type==='keyup'&&keys[e.code]){
+  delete keys[e.code];sendKeys();return
+ }
  if(controls.open||e.target.closest('button,a')&&['Space','Enter'].includes(e.code))return
  if(e.target.closest('button')&&e.code==='Enter'||e.target.closest("form")||e.target.tagName==="INPUT"||e.repeat)return
- let down=type==='keydown'
+ if(type!=='keydown')return
  if(!online)return
- if(down&&e.code==='Enter'){if(me>=0)command('ready');return}
+ if(e.code==='Enter'){if(me>=0)command('ready');return}
  if(!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))return
- e.preventDefault();keys[e.code]=down;sendKeys()
+ e.preventDefault();keys[e.code]=true;sendKeys()
 })
 addEventListener('blur',()=>{keys={};sendKeys()})
 setInterval(()=>{
- if(g.mode==='play'&&(me>=0)&&Object.values(keys).some(Boolean))sendKeys()
+ if(retryKeys)sendKeys()
 },150)
 requestAnimationFrame(draw)
 
@@ -210,7 +237,7 @@ requestAnimationFrame(draw)
 const link=rinkLink(d=>{if(inRoom)renderState(d)},()=>{
  if(inRoom){lost=true;keys={};lastInput='';warning('재접속 중');schedule(350)}
 })
-let lastInput=''
+let lastInput='',retryKeys=false
 let lastSync=0,inRoom=false,seq=Date.now()*1000,busy=false,timer,queued=[],ready=false,token=sessionStorage.iceToken||crypto.randomUUID()
 sessionStorage.iceToken=token
 $('panel').hidden=true
@@ -248,14 +275,14 @@ function renderState(d){
   return
  }
  if(d.me<0)return exitRoom()
- if(!online)document.activeElement?.blur()
- online=true;home=false;$('gate').hidden=true
+ if(!online){document.activeElement?.blur();$('gate').hidden=true}
+ online=true;home=false
  lastSync=performance.now();lost=false;g=d.g;acc=0;window.autoReady=d.auto
  const lobby=['lobby','end'].includes(g.mode)
  me=d.me
  if(g.mode!=='play')lastInput=''
  ready=d.seats[me].ready
- $('panel').hidden=!lobby
+ if($('panel').hidden===lobby)$('panel').hidden=!lobby
  if(lobby){
  $('who').textContent=g.solo?'싱글플레이 1vs1　'+g.names[0]+' vs '+g.names[1]:(me<teamSize(g)?'청팀':'홍팀')+' · '+g.names[me]+'  /  '+g.names.slice(0,d.seats.length).map((name,i)=>(name||'대기 중')+(d.seats[i]?.ready?' ✓':'')).join(' · ')+'  ('+d.seats.filter(s=>s?.ready).length+'/'+d.seats.length+')'
  $('rdy').textContent=ready?'준비 취소':g.mode==='end'?'재경기 준비':'준비 (Enter)'
@@ -267,8 +294,11 @@ function schedule(ms){clearTimeout(timer);timer=setTimeout(poll,ms)}
 function command(op,data={}){
  if(!inRoom)return
  if(op==='key'){
-  const signature=JSON.stringify([g.id,data.k])
-  if(!lost&&signature!==lastInput&&link.input({op,token,seq:++seq,keys:[data.k],id:g.id}))lastInput=signature
+  const [x,y,space]=data.k
+  const signature=g.id+':'+((x+1)*6+(y+1)*2+Number(space))
+  if(lost||signature===lastInput){retryKeys=false;return}
+  retryKeys=!link.input({op,token,seq:++seq,keys:[data.k],id:g.id})
+  if(!retryKeys)lastInput=signature
   return
  }
  queued.push({op,ready:!ready,id:g.id})
