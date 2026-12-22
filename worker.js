@@ -1,4 +1,4 @@
-import {game,tick,input,teamSize} from './public/engine.js'
+import {validKeys,game,tick,input,teamSize} from './public/engine.js'
 import {standings} from './rank.js'
 
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
@@ -119,7 +119,7 @@ function act(r,b,admin,now){
  if(r.auto&&connected(r,now)&&r.seats.every(x=>x.ready))start(r,now)
  }
  if(g.mode==='play'&&Array.isArray(b.keys)&&b.id===g.id){
- for(const k of b.keys.slice(-20))if(Array.isArray(k)&&k.length===3&&[-1,0,1].includes(k[0])&&[-1,0,1].includes(k[1])&&typeof k[2]==='boolean')input(g,i,k)
+ for(const k of b.keys.slice(-20))if(validKeys(k))input(g,i,k)
  }
  }
 }

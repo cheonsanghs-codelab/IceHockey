@@ -37,6 +37,18 @@ function game(t=120,one=false,bots=false){
  face(g);return g
 }
 function power(c){let t=clamp(c/CHARGE,0,1);return t<.25?MIN_SHOT+(.4*MAX_SHOT-MIN_SHOT)*4*t:MAX_SHOT*(.2+.8*t)}
+// Opposing keys use the latest press. Releasing it restores the held key.
+function moveKeys(keys){
+ const right=Math.max(keys.KeyD||0,keys.ArrowRight||0)
+ const left=Math.max(keys.KeyA||0,keys.ArrowLeft||0)
+ const down=Math.max(keys.KeyS||0,keys.ArrowDown||0)
+ const up=Math.max(keys.KeyW||0,keys.ArrowUp||0)
+ return [Math.sign(right-left),Math.sign(down-up),!!keys.Space]
+}
+function validKeys(k){
+ return Array.isArray(k)&&k.length===3&&typeof k[2]==='boolean'&&
+  Number.isInteger(k[0])&&Math.abs(k[0])<=1&&Number.isInteger(k[1])&&Math.abs(k[1])<=1
+}
 function input(g,i,k){
  if(g.mode!=='play')return
  let a=g.a[i],p=g.p,prev=a.k[2];a.k=k
@@ -121,8 +133,14 @@ function tick(g,bots=false){
  }else if(!a.hit){
  if(h&&!a.lock){a.dx=x/h;a.dy=y/h}
  let speed=h&&!a.lock?(p.o!==a.i?OFF_PUCK:a.c===null?SKATE:SKATE*.7):0
- if(bots&&a.i>=teamSize(g))speed*=aiProfile(g).speed
- a.u+=(speed*a.dx-a.u)*(speed?.17:.072);a.v+=(speed*a.dy-a.v)*(speed?.17:.072)
+ const bot=bots&&a.i>=teamSize(g)
+ if(bot)speed*=aiProfile(g).speed
+ // At 60 Hz, turn faster against momentum while preserving a short glide.
+ const reversing=a.u*a.dx+a.v*a.dy<0
+ const response=bot ? (speed ? .17 : .072) : (!speed ? .16 : reversing ? .45 : .26)
+ a.u+=(speed*a.dx-a.u)*response
+ a.v+=(speed*a.dy-a.v)*response
+ if(!bot&&!speed&&a.u*a.u+a.v*a.v<25)a.u=a.v=0
  a.x+=a.u*dt;a.y+=a.v*dt
  }
  a.x=clamp(a.x,86,FIELD.width-86);a.y=clamp(a.y,168,642)
@@ -153,4 +171,4 @@ function tick(g,bots=false){
  let near=g.a.filter(a=>!p.skip?.includes(a.i)&&!a.hit&&!a.ban&&!a.lock&&dist(a,p)<PICKUP).sort((a,b)=>dist(a,p)-dist(b,p))
  if(near.length)p.o=near[0].i
 }
-export {game,input,tick,power,FIELD,teamSize,clamp,MAX_SHOT}
+export {moveKeys,validKeys,game,input,tick,power,FIELD,teamSize,clamp,MAX_SHOT}

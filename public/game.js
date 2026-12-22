@@ -1,4 +1,4 @@
-import {game,input,tick,power,FIELD,teamSize,clamp,MAX_SHOT} from './engine.js'
+import {moveKeys,game,input,tick,power,FIELD,teamSize,clamp,MAX_SHOT} from './engine.js'
 
 // Canvas rendering, controls and help
 const $=id=>document.getElementById(id),navy='#10234b',white='#ffffff',yellow='#ffe34e',blue='#1364e6',red='#ef394c'
@@ -530,13 +530,14 @@ function draw(now){
  requestAnimationFrame(draw)
 }
 function sendKeys(){
- let k=[+(keys.KeyD||keys.ArrowRight||false)-(keys.KeyA||keys.ArrowLeft||0),+(keys.KeyS||keys.ArrowDown||false)-(keys.KeyW||keys.ArrowUp||0),!!keys.Space]
+ const k=moveKeys(keys)
  if(!online||lost||me<0||g.mode!=='play')return
  const current=g.a[me].k
  if(current[0]!==k[0]||current[1]!==k[1]||current[2]!==k[2])input(g,me,k)
  command('key',{k})
 
 }
+let keyOrder=0
 for(let type of ['keydown','keyup'])addEventListener(type,e=>{
  if(type==='keyup'&&keys[e.code]){
   delete keys[e.code];sendKeys();return
@@ -547,7 +548,8 @@ for(let type of ['keydown','keyup'])addEventListener(type,e=>{
  if(!online)return
  if(e.code==='Enter'){if(me>=0)command('ready');return}
  if(!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))return
- e.preventDefault();keys[e.code]=true;sendKeys()
+ e.preventDefault()
+ keys[e.code]=++keyOrder;sendKeys()
 })
 addEventListener('blur',()=>{keys={};sendKeys()})
 setInterval(()=>{
@@ -627,7 +629,7 @@ function command(op,data={}){
  if(!inRoom)return
  if(op==='key'){
   const [x,y,space]=data.k
-  const signature=g.id+':'+((x+1)*6+(y+1)*2+Number(space))
+  const signature=g.id+':'+[x,y,Number(space)].join(',')
   if(lost||signature===lastInput){retryKeys=false;return}
   retryKeys=!link.input({op,token,seq:++seq,keys:[data.k],id:g.id})
   if(!retryKeys)lastInput=signature

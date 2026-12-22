@@ -26,7 +26,7 @@ for(const bots of [false,true]){
   match.p.o=owner
   for(const a of match.a)a.k=[1,0,false]
   tick(match,bots)
-  for(const a of match.a)assert(Math.abs(a.u/.17-(owner===a.i?364:418.6))<1e-6)
+  for(const a of match.a)assert(Math.abs(a.u/(bots&&a.i===1?.17:.26)-(owner===a.i?364:418.6))<1e-6)
  }
 }
 console.log('PASS off-puck speed for humans and AI')
