@@ -64,8 +64,11 @@ for(const page of ['index','admin']){
  els.get('settings').elements=[]
  vm.runInContext("prev='lobby';render({variant:'one',g:{mode:'lobby',one:true,t:120,n:['청','홍'],s:[0,0],names:['',''],a:[],p:{x:0,y:0}},seats:[null,null],list:[{uid:'test',name:'test',last4:'1234',online:true}]})",context)
  assert(vm.runInContext("waitHTML.includes('청팀 배정')&&waitHTML.includes('홍팀 배정')",context))
- vm.runInContext("action=(op,x)=>{window.sent=x};$('mode').value='solo';$('mode').onchange();$('settings').onsubmit({preventDefault(){}})",context)
+ vm.runInContext("action=(op,x)=>{window.sent=x};$('mode').value='solo';$('mode').onchange();$('difficulty').value='hard';$('settings').onsubmit({preventDefault(){}})",context)
  assert.equal(context.sent.variant,'solo')
+ assert.equal(context.sent.difficulty,'hard')
+ assert(!els.get('difficulty').disabled)
+ assert(!els.get('difficultyRow').hidden)
  assert(!('one' in context.sent))
  vm.runInContext("render({variant:'solo',g:{mode:'lobby',one:true,solo:true,t:120,n:['청','홍'],s:[0,0],names:['','AI'],a:[],p:{x:0,y:0}},seats:[null],list:[{uid:'test',name:'test',last4:'1234',online:true}]})",context)
  assert.equal(els.get('mode').value,'solo')

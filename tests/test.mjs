@@ -201,9 +201,13 @@ assert.deepEqual(await (await historyRequest(env.RINK_ADMIN)).json(),[])
 assert.equal(JSON.stringify(arena.r),state)
 console.log('PASS delete one, reset all including >1000 rows, auth, stale guard, rankings, room preserved')
 await host('next')
-const selected=await host('setup',{variant:'solo',time:10,auto:true,rank:true})
+for(const difficulty of ['random','easy','normal','hard']){
+ const config=await host('setup',{variant:'coop',difficulty,time:120,auto:false})
+ assert.equal(config.difficulty,difficulty)
+}
+const selected=await host('setup',{variant:'solo',difficulty:'hard',time:10,auto:true,rank:true})
 assert.equal(selected.variant,'solo')
-for(const bad of [{},{one:false,coop:false},{variant:'unknown'},{variant:'solo',coop:false}]){
+for(const bad of [{variant:"solo",difficulty:"invalid"},{},{one:false,coop:false},{variant:'unknown'},{variant:'solo',coop:false}]){
  const sock={addEventListener(){},send(data){this.result=JSON.parse(data)}}
  arena.attach(sock)
  arena.receive(sock,JSON.stringify({op:'setup',time:120,key:env.RINK_ADMIN,...bad}))
@@ -211,6 +215,7 @@ for(const bad of [{},{one:false,coop:false},{variant:'unknown'},{variant:'solo',
  assert.equal((await host('poll')).variant,'solo')
 }
 const restored=new Rink(ctx,env);await init
+assert.equal(restored.r.difficulty,'hard')
 assert(restored.r.g.solo&&restored.r.seats.length===1&&restored.r.g.a.length===2)
 console.log('PASS solo persistence and invalid mode rejection')
 await players[0]('register',{name:'Solo',phone:'01000000000'})
@@ -222,7 +227,7 @@ await host('assign',{uid:soloLobby.list[0].uid,i:0})
 const solo=await players[0]('ready',{ready:true})
 assert.equal(solo.g.mode,'count')
 assert.equal(solo.g.a.length,2)
-assert([0,1,2].includes(solo.g.aiLevel))
+assert.equal(solo.g.aiLevel,2)
 assert(solo.g.solo)
 t+=3200
 const moving=await players[0]('poll')
@@ -238,7 +243,9 @@ assert.equal(savedSolo.aiLevel,solo.g.aiLevel)
 assert.equal(savedSolo.members[0][0].name,'Solo')
 assert.deepEqual(savedSolo.members[1],[])
 assert.deepEqual(await rankingList(),[])
-assert.equal((await players[0]('ready',{ready:true})).g.mode,'count')
+const rematchAI=await players[0]('ready',{ready:true})
+assert.equal(rematchAI.g.mode,'count')
+assert.equal(rematchAI.g.aiLevel,2)
 await host('void');await arena.alarm();await host('next')
 await host('setup',{variant:"one",time:120,auto:false,rank:true})
 const multi=await host('poll')

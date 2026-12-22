@@ -16,8 +16,11 @@ function fresh(){
 const live=g=>!['lobby','end'].includes(g.mode)
 const onlineAt=(s,now)=>!!s&&now-s.seen<6500
 function connected(r,now){return r.seats.every(s=>onlineAt(s,now))}
+const difficulties=['easy','normal','hard']
 function start(r,now){
  const old=r.g,g=r.g=game(r.time,r.one,r.solo||r.coop)
+ const fixed=difficulties.indexOf(r.difficulty)
+ if((r.solo||r.coop)&&fixed>=0)g.aiLevel=fixed
  Object.assign(g,{solo:!!r.solo,coop:r.coop,n:old.n,names:old.names,id:++r.serial})
  r.last=now;r.seats.forEach(s=>s.ready=false)
 }
@@ -59,6 +62,9 @@ function act(r,b,admin,now){
  if(!Number.isInteger(b.time)||b.time<10||b.time>600)return '경기 시간은 10~600초입니다.'
  if(!['solo','one','coop','duel'].includes(b.variant)||['one','coop','solo'].some(k=>k in b))
   return '경기 모드를 확인할 수 없습니다. 운영실을 강력 새로고침하세요.'
+ const difficulty=b.difficulty===undefined?(r.difficulty??'random'):b.difficulty
+ if(difficulty!=='random'&&!difficulties.includes(difficulty))return 'AI 난이도를 확인하세요.'
+ r.difficulty=difficulty
  r.solo=b.variant==='solo'
  r.one=r.solo||b.variant==='one'
  r.coop=b.variant==='coop'
@@ -114,7 +120,7 @@ function report(r,admin,b,now){
  const info=x=>({uid:x.uid,name:x.name,last4:x.last4,online:onlineAt(x,now)})
  return {variant:r.solo?'solo':r.one?'one':r.coop?'coop':'duel',g:r.g,me,time:r.time,auto:r.auto,rank:r.rank,
  seats:r.seats.map(s=>s?{online:onlineAt(s,now),ready:s.ready,...(admin?info(s):{})}:null),
- ...(admin?{list:r.waiting.map(info)}:{})}
+ ...(admin?{difficulty:r.difficulty??'random',list:r.waiting.map(info)}:{})}
 }
 // One authoritative rink. Only state transitions and periodic recovery points touch storage.
 export class Rink {
