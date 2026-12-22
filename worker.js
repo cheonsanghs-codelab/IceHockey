@@ -100,11 +100,12 @@ function act(r,b,admin,now){
  return
  }
  if(i<0&&op==='register'){
+ if(b.skin!==undefined&&!['winter','classic'].includes(b.skin))return '스킨을 확인하세요.'
  const name=clean(b.name)
  if(!name||g.names.includes(name)||r.waiting.some(x=>x.name===name))return '중복되지 않는 닉네임을 1~12자로 입력하세요.'
  if(typeof b.phone!=='string'||!/^01[016789]\d{7,8}$/.test(b.phone))return '전화번호를 확인하세요.'
  if(r.waiting.length>=30)return '대기 명단이 가득 찼습니다.'
- r.waiting.push({uid:crypto.randomUUID(),token:b.token,name,phone:b.phone,last4:b.phone.slice(-4),seen:now,ready:false,seq:-1})
+ r.waiting.push({uid:crypto.randomUUID(),token:b.token,skin:b.skin,name,phone:b.phone,last4:b.phone.slice(-4),seen:now,ready:false,seq:-1})
  return
  }
  if(i<0)return '좌석이 해제되었습니다.'
@@ -126,10 +127,10 @@ function report(r,admin,b,now){
  const me=admin?-1:r.seats.findIndex(s=>s&&s.token===b.token)
  if(!admin&&me<0){
  const w=r.waiting.find(x=>x.token===b.token)
- return {me,waiting:!!w,name:w?.name}
+ return {me,waiting:!!w,name:w?.name,skin:w?.skin}
  }
  const info=x=>({uid:x.uid,name:x.name,last4:x.last4,online:onlineAt(x,now)})
- return {variant:r.solo?'solo':r.one?'one':r.coop?'coop':'duel',g:r.g,me,time:r.time,auto:r.auto,rank:r.rank,
+ return {variant:r.solo?'solo':r.one?'one':r.coop?'coop':'duel',g:{...r.g,skins:r.g.a.map((_,i)=>r.seats[i]?.skin??r.g.skin??'classic')},me,time:r.time,auto:r.auto,rank:r.rank,
  seats:r.seats.map(s=>s?{online:onlineAt(s,now),ready:s.ready,...(admin?info(s):{})}:null),
  ...(admin?{difficulty:r.difficulty??'random',list:r.waiting.map(info)}:{})}
 }

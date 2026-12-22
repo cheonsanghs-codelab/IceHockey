@@ -18,6 +18,16 @@ for(const page of ['index','admin']){
  }
  if(cb)cb(performance.now())
  if(page==='index'){
+  for(const choice of ['winter','classic','winter']){
+   els.get(choice).checked=true
+   els.get(choice).onchange()
+   drawn.length=0
+   cb(performance.now())
+   const sprites=drawn.filter(Boolean)
+   assert.equal(sprites.length,4)
+   assert(sprites.every((url,i)=>url.includes(choice==='winter'?(i<2?'snowman-':'santa-'):(i<2?'blue-':'red-'))))
+  }
+  console.log('PASS four home characters and skin toggles')
   for(const [i,team] of [[0,'blue'],[2,'red'],[0,'snowman'],[2,'santa']]){
    const winter=['snowman','santa'].includes(team)
    vm.runInContext("g.skin='"+(winter?'winter':'classic')+"';preload("+winter+")",context)

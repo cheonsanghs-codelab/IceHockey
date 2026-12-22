@@ -46,6 +46,18 @@ html.rink-full main{position:relative;min-width:0;width:min(100vw,calc(100dvh * 
 .rink-full #who{overflow-wrap:anywhere}
 .rink-full #msg:not(:empty){position:absolute;z-index:3;top:16%;left:50%;transform:translateX(-50%);background:#071631;padding:8px 14px}
 @media(max-height:580px){.rink-full #panel:not([hidden]){font-size:13px;bottom:1%;padding:2px}}
+
+.skinPick{display:flex;align-items:center;gap:8px;margin-top:14px;color:#c9e9ff;font-size:14px;font-weight:700}
+.skinPick>span{margin-right:4px}
+.skinPick label{flex:1;position:relative;cursor:pointer}
+.skinPick input{position:absolute;opacity:0;width:1px;height:1px}
+.skinPick label span{display:flex;justify-content:center;align-items:center;gap:6px;background:#102f59;border:2px solid #345486;border-radius:4px;height:44px}
+.skinPick label span:before{content:"";width:10px;height:10px;border:2px solid #86a8cc;border-radius:50%}
+.skinPick input:checked+span{background:#113d65;color:#fff;border-color:#81e6ff}
+.skinPick input:checked+span:before{background:#ffdf54;box-shadow:inset 0 0 0 2px #113d65;border-color:#ffdf54}
+.skinPick input:focus-visible+span{outline:2px solid white;outline-offset:2px}
+@container(max-width:1000px){.skinPick{font-size:13px;gap:5px}}
+@container(max-width:980px){#gate{position:relative;left:auto;top:auto;transform:none;margin:12px auto;width:min(94%,480px)}}
 </style>
 <main><header>
 <button id="guide" aria-haspopup="dialog" aria-controls="controls">도움말</button>
@@ -54,6 +66,9 @@ html.rink-full main{position:relative;min-width:0;width:min(100vw,calc(100dvh * 
 <section><canvas width="1280" height="720" id="ice"></canvas><form id="gate" autocomplete="off">
 <div id="signup"><h2><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="#81e6ff" d="M8 2h8v2h2v8H6V4h2zM5 14h14v2h3v6H2v-6h3z"/><path fill="#10254b" d="M8 7h8v3H8z"/><path fill="#ffdf54" d="M10 14h4v4h-4z"/></svg>참가자 정보</h2><div class="fields"><label>닉네임<input id="name" placeholder="1~12자 입력" maxlength="12" required></label><label>전화번호<input type="tel" id="phone" inputmode="tel" placeholder="010-0000-0000" maxlength="13" autocomplete="off" required></label></div>
 
+<div class="skinPick" role="radiogroup" aria-label="캐릭터 스킨"><span>스킨</span>
+<label><input type="radio" name="skin" id="classic" value="classic"><span>기본 헬멧</span></label>
+<label><input type="radio" name="skin" id="winter" value="winter" checked><span>눈사람 · 산타</span></label></div>
 <button id="register">참가 신청<svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><path fill="currentColor" d="M0 0h4v2h2v2h2v2h2v2H8v2H6v2H4v2H0v-2h2v-2h2V8h2V6H4V4H2V2H0z"/></svg></button></div>
 <div id="waiting" hidden><strong id="waitingName"></strong><p>운영자가 팀을 배정하면 자동으로 입장합니다.</p><button id="cancelWait" type="button">신청 취소</button></div>
 <div id="warn" role="alert"></div></form></section>

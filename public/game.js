@@ -227,8 +227,8 @@ let clock=0,shake=0,puckWas=null,fxMode='',fxGame=null
 function state(i){
  return anim[i]||(anim[i]={recover:0,getup:0,spray:0,blink:1+Math.random()*3,hit:0,dash:0,swing:0,c:null,u:0,v:0,mx:null,my:0})
 }
-function heroFrame(redTeam,action){
- if(g.skin==='winter'){
+function heroFrame(redTeam,action,i){
+ if((g.skins?.[i]??g.skin)==='winter'){
   const prefix=redTeam?'santa-':'snowman-'
   const skin=heroFrames.get(prefix+action)||heroFrames.get(prefix+inbetween[action])||heroFrames.get(prefix+'idle')
   if(skin)return skin
@@ -291,7 +291,7 @@ function animate(dt){
    }
    if(a.dash){
     if(!s.dash){burst(a.x,feet,12,300,ice,.42,6,Math.atan2(-a.dy,-a.dx),1.4);ring(a.x,feet,white,16,40,.25)}
-    ghosts.push({x:a.x,y:a.y,r,flip:(a.dx<0)!==r,life:.17})
+    ghosts.push({i:a.i,x:a.x,y:a.y,r,flip:(a.dx<0)!==r,life:.17})
     spark(a.x-a.dx*24+(Math.random()-.5)*30,a.y-12-Math.random()*70,-a.dx*620,-a.dy*620,.11,3,white,'line')
    }
    if(a.hit&&!s.hit){
@@ -371,7 +371,7 @@ function drawUnder(){
  // Afterimages of a dashing player.
  ctx.imageSmoothingEnabled=false
  for(const q of ghosts){
-  const frame=heroFrame(q.r,'dash');if(!frame)continue
+  const frame=heroFrame(q.r,'dash',q.i);if(!frame)continue
   ctx.globalAlpha=q.life/.17*.38
   ctx.save();ctx.translate(Math.round(q.x),Math.round(q.y));ctx.scale(q.flip?-1:1,1);ctx.drawImage(frame,-80,-105,160,128);ctx.restore()
  }
@@ -402,7 +402,7 @@ function player(a,scale=4,show=true,own=null){
  let x=Math.round(a.x),y=Math.round(a.y),r=a.i>=teamSize(g),c=r?red:blue
  // Tackling also starts the swing timer. Show dash until movement ends.
  const st=own||anim[a.i]||rest,action=pose(a,st),moving=action.startsWith('skate')
- const frame=heroFrame(r,action)
+ const frame=heroFrame(r,action,a.i)
  if(a.c!==null){
   // Charge ring grows with shot power and blinks at full power.
   const t=power(a.c)/MAX_SHOT,full=a.c>=.8
@@ -470,7 +470,7 @@ function scenery(){
 }
 const depthOrder=[]
 const byDepth=(a,b)=>a.y-b.y
-const homeX=[338,176,942,1104],homeY=[505,563,505,563]
+const homeX=[300,144,980,1136],homeY=[505,563,505,563]
 let bg,prevMode='',last=performance.now(),acc=0
 function draw(now){
  let elapsed=Math.min(.2,(now-last)/1000);last=now
@@ -488,7 +488,7 @@ function draw(now){
  ambient(now,home?348:118)
  if(home){
  for(let i=0;i<4;i++)player({...g.a[i],x:homeX[i],y:homeY[i]+Math.sin(now/300+i)*3},i%2?5:6,false,{...rest,blink:(now/1000+i*1.3)%3.4-.13})
- puck(640,525,1.35)
+ puck(640,613,1.35)
  }else{
  let target=clamp((a?.x??FIELD.width/2)*.58+p.x*.42-640,0,FIELD.width-1280)
  cam+=(target-cam)*(1-Math.pow(.89,60*Math.max(0,elapsed)))
@@ -568,6 +568,15 @@ function warning(s){$(online?'msg':'warn').textContent=s}
 async function request(body){
  return link.call({...body,token})
 }
+function previewSkin(skin){
+ const selected=skin==='classic'?'classic':'winter'
+ $(selected).checked=true
+ sessionStorage.iceSkin=selected
+ g.skin=selected
+ preload(selected==='winter')
+}
+previewSkin(sessionStorage.iceSkin)
+for(const skin of ['classic','winter'])$(skin).onchange=()=>{if($(skin).checked)previewSkin(skin)}
 $('gate').onsubmit=async e=>{
  e.preventDefault()
  if(inRoom||$('register').disabled)return
@@ -575,7 +584,7 @@ $('gate').onsubmit=async e=>{
  if(!/^01[016789]\d{7,8}$/.test(phone))return warning('휴대전화 번호를 확인하세요.')
  $('register').disabled=true;warning('')
  try{
- const d=await request({op:'register',name:$('name').value,phone})
+ const d=await request({op:'register',name:$('name').value,phone,skin:g.skin})
  if(d.error)return warning(d.error)
  $('phone').value=''
  enter(d)
@@ -591,6 +600,7 @@ function renderState(d){
  if(d.waiting){
   if(online){g=game();keys={};lastInput=''}
   online=false;home=true;me=-1;lost=false
+  previewSkin(d.skin??sessionStorage.iceSkin)
   $('gate').hidden=false;$('signup').hidden=true;$('waiting').hidden=false
   $('waitingName').textContent=d.name+' · 배정 대기 중'
   $('panel').hidden=true
@@ -599,7 +609,7 @@ function renderState(d){
  if(d.me<0)return exitRoom()
  if(!online){document.activeElement?.blur();$('gate').hidden=true}
  online=true;home=false
- lastSync=performance.now();lost=false;g=d.g;preload(g.skin==="winter");acc=0;window.autoReady=d.auto
+ lastSync=performance.now();lost=false;g=d.g;if(g.skin==="winter"||g.skins?.includes("winter"))preload(true);acc=0;window.autoReady=d.auto
  const lobby=['lobby','end'].includes(g.mode)
  me=d.me
  if(g.mode!=='play')lastInput=''
