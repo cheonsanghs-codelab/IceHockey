@@ -37,3 +37,15 @@ function rinkLink(push,offline){
  }
  return {call,input}
 }
+
+// Shared by the admin and player pages on this origin.
+function deviceId(){
+ try{
+  let id=localStorage.getItem('iceDevice')
+  if(!/^[a-f0-9-]{36}$/.test(id||'')){
+   id=crypto.randomUUID()
+   localStorage.setItem('iceDevice',id)
+  }
+  return id
+ }catch{return null}
+}

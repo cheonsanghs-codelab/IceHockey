@@ -38,10 +38,55 @@ function advance(r,now){
  r.last+=n*1000/60
 }
 const clean=s=>typeof s==='string'&&/^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9 _-]{1,12}$/.test(s.trim())?s.trim():''
+const deviceOK=id=>typeof id==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)
+function findPC(r,id){
+ return deviceOK(id)?Number(Object.keys(r.devices||{}).find(k=>r.devices[k]===id))||null:null
+}
+function isCaptain(r,i){
+ const s=r.seats[i],side=Math.floor(i/teamSize(r.g))
+ return !!s?.pc&&s.pc===r.captains?.[side]&&r.devices?.[s.pc]===s.device
+}
+function placePCs(r,now){
+ if(!r.pcAuto||r.g.mode!=='lobby')return
+ for(let i=0;i<r.seats.length;i++){
+  if(r.seats[i]||r.captains?.[1-Math.floor(i/teamSize(r.g))]===i+1)continue
+  const j=r.waiting.findIndex(s=>s.pc===i+1&&onlineAt(s,now))
+  if(j<0)continue
+  const [player]=r.waiting.splice(j,1)
+  r.seats[i]=player
+  r.g.names[i]=player.name
+ }
+}
 function act(r,b,admin,now){
  let g=r.g
  const {op}=b
  if(admin){
+ if(op==='captains'){
+  if(g.mode!=='lobby')return '경기 시작 전에 팀장을 지정하세요.'
+  const picks=[b.bluePC,b.redPC]
+  if(picks[0]&&picks[0]===picks[1])return '두 팀에 같은 PC를 지정할 수 없습니다.'
+  for(const [side,pc] of picks.entries()){
+   if(pc===0)continue
+   if(!Number.isInteger(pc)||pc<1||pc>99||!r.devices?.[pc])return '등록된 PC를 선택하세요.'
+   if(side&&(r.coop||r.solo))return 'AI 팀에는 팀장을 지정할 수 없습니다.'
+   const seated=r.seats.findIndex(s=>s?.pc===pc)
+   if(seated>=0&&Math.floor(seated/teamSize(g))!==side)return '상대 팀에 배정된 PC입니다. 배정을 먼저 취소하세요.'
+   if(r.pcAuto&&(pc>r.seats.length||Math.floor((pc-1)/teamSize(g))!==side))return '자동 배정 순서에 맞는 PC를 선택하세요.'
+  }
+  r.captains=picks
+  return
+ }
+ if(op==='bindPC'){
+  if(!deviceOK(b.device)||!Number.isInteger(b.pc)||b.pc<0||b.pc>99)return 'PC 번호와 브라우저 저장 설정을 확인하세요.'
+  const old=findPC(r,b.device)
+  if([...r.seats,...r.waiting].some(s=>s&&(s.device===b.device||s.pc===b.pc&&b.pc)))return '해당 PC의 참가 신청 또는 배정을 먼저 해제하세요.'
+  r.devices??={}
+  if(b.pc&&r.devices[b.pc]&&r.devices[b.pc]!==b.device&&b.replace!==true)return '이미 등록된 번호입니다. 다른 PC에서 이전하려면 번호 이전을 선택하세요.'
+  if(old!==b.pc&&r.captains)r.captains=r.captains.map(n=>n===old||n===b.pc?0:n)
+  if(old)delete r.devices[old]
+  if(b.pc)r.devices[b.pc]=b.device
+  return
+ }
  if(op==='changeTime'){
   if(!live(g)||b.id!==g.id)return '현재 진행 중인 경기를 확인하세요.'
   if(b.kind==='set'){
@@ -58,6 +103,7 @@ function act(r,b,admin,now){
  }else if(op==='assign'){
  const j=r.waiting.findIndex(x=>x.uid===b.uid)
  if(g.mode!=='lobby'||j<0||!Number.isInteger(b.i)||b.i<0||b.i>=r.seats.length||r.seats[b.i])return '대기 명단과 빈자리를 확인하세요.'
+ if(r.waiting[j].pc&&r.captains?.[1-Math.floor(b.i/teamSize(g))]===r.waiting[j].pc)return '팀장 PC는 지정된 팀에 배정하세요.'
  if(!onlineAt(r.waiting[j],now))return '접속이 끊긴 참가자입니다.'
  const [player]=r.waiting.splice(j,1)
  r.seats[b.i]=player;g.names[b.i]=player.name
@@ -74,14 +120,18 @@ function act(r,b,admin,now){
  const difficulty=b.difficulty===undefined?(r.difficulty??'random'):b.difficulty
  if(difficulty!=='random'&&!difficulties.includes(difficulty))return 'AI 난이도를 확인하세요.'
  if(b.skin!==undefined&&!['classic','winter'].includes(b.skin))return '캐릭터를 확인하세요.'
+ if(b.pcAuto!==undefined&&typeof b.pcAuto!=='boolean')return '배정 방식을 확인하세요.'
+ const prior=r.solo?'solo':r.one?'one':r.coop?'coop':'duel'
+ if(prior!==b.variant||!!r.pcAuto!==(b.pcAuto??!!r.pcAuto))r.captains=[0,0]
+ r.pcAuto=b.pcAuto??r.pcAuto??false
  r.skin=b.skin??r.skin??'classic'
  r.difficulty=difficulty
  r.solo=b.variant==='solo'
  r.one=r.solo||b.variant==='one'
  r.coop=b.variant==='coop'
- r.time=b.time;r.rank=!r.solo&&!r.coop&&!!b.rank;r.auto=!!b.auto;reset(r)
+ r.time=b.time;r.rank=!r.solo&&!r.coop&&!!b.rank;r.auto=!!b.auto;reset(r);placePCs(r,now)
  }
- else if(op==='next'&&!live(g)){reset(r)}
+ else if(op==='next'&&!live(g)){reset(r);placePCs(r,now)}
  else if(op==='kick'&&Number.isInteger(b.i)&&r.seats[b.i]&&!live(g)){
  r.seats[b.i]=null;g.names[b.i]=''
  }else if(op==='start'&&g.mode==='lobby'&&connected(r,now)){start(r,now)}
@@ -94,6 +144,13 @@ function act(r,b,admin,now){
  if(typeof b.token!=='string'||!/^[-a-f0-9]{36}$/.test(b.token))return '세션이 잘못되었습니다.'
  let i=r.seats.findIndex(s=>s?.token===b.token)
  const w=i<0&&r.waiting.find(x=>x.token===b.token)
+ if(op==='captainName'){
+  if(i<0||g.mode!=='lobby'||!isCaptain(r,i))return '배정된 팀장만 경기 시작 전에 팀명을 변경할 수 있습니다.'
+  const side=Math.floor(i/teamSize(g)),name=clean(b.name)
+  if(!name||name===g.n[1-side])return '상대 팀과 다른 이름을 1~12자로 입력하세요. 한글, 영문, 숫자, 공백, _와 -를 사용할 수 있습니다.'
+  g.n[side]=name
+  return
+ }
  if(w){
  if(op==='leave')r.waiting=r.waiting.filter(x=>x!==w)
  else w.seen=now
@@ -105,7 +162,11 @@ function act(r,b,admin,now){
  if(!name||g.names.includes(name)||r.waiting.some(x=>x.name===name))return '중복되지 않는 닉네임을 1~12자로 입력하세요.'
  if(typeof b.phone!=='string'||!/^01[016789]\d{7,8}$/.test(b.phone))return '전화번호를 확인하세요.'
  if(r.waiting.length>=30)return '대기 명단이 가득 찼습니다.'
- r.waiting.push({uid:crypto.randomUUID(),token:b.token,skin:b.skin,name,phone:b.phone,last4:b.phone.slice(-4),seen:now,ready:false,seq:-1})
+ const device=deviceOK(b.device)?b.device:null
+ const pc=findPC(r,device)
+ if(device&&[...r.waiting,...r.seats].some(s=>s&&s.device===device))return '이 브라우저에서 이미 참가 중입니다. 기존 탭을 확인하거나 운영자에게 알려 주세요.'
+ r.waiting.push({device,pc,uid:crypto.randomUUID(),token:b.token,skin:b.skin,name,phone:b.phone,last4:b.phone.slice(-4),seen:now,ready:false,seq:-1})
+ placePCs(r,now)
  return
  }
  if(i<0)return '좌석이 해제되었습니다.'
@@ -129,10 +190,10 @@ function report(r,admin,b,now){
  const w=r.waiting.find(x=>x.token===b.token)
  return {me,waiting:!!w,name:w?.name,skin:w?.skin}
  }
- const info=x=>({uid:x.uid,name:x.name,last4:x.last4,online:onlineAt(x,now)})
+ const info=x=>({pc:x.pc??null,uid:x.uid,name:x.name,last4:x.last4,online:onlineAt(x,now)})
  return {variant:r.solo?'solo':r.one?'one':r.coop?'coop':'duel',g:{...r.g,skins:r.g.a.map((_,i)=>r.seats[i]?.skin??r.g.skin??'classic')},me,time:r.time,auto:r.auto,rank:r.rank,
- seats:r.seats.map(s=>s?{online:onlineAt(s,now),ready:s.ready,...(admin?info(s):{})}:null),
- ...(admin?{difficulty:r.difficulty??'random',list:r.waiting.map(info)}:{})}
+ seats:r.seats.map((s,i)=>s?{captain:isCaptain(r,i),online:onlineAt(s,now),ready:s.ready,...(admin?info(s):{})}:null),
+ ...(admin?{captains:r.captains??[0,0],pcs:Object.keys(r.devices||{}).map(Number),pcAuto:!!r.pcAuto,thisPC:findPC(r,b.device),difficulty:r.difficulty??'random',list:r.waiting.map(info)}:{})}
 }
 // One authoritative rink. Only state transitions and periodic recovery points touch storage.
 export class Rink {
@@ -226,7 +287,7 @@ export class Rink {
    // Keep private rosters outside g, which is broadcast to every player.
    const members=[[],[]]
    r.seats.forEach((s,i)=>{
-    if(s)members[Math.floor(i/teamSize(g))].push({name:g.names[i],phone:s.phone||null})
+    if(s)members[Math.floor(i/teamSize(g))].push({pc:s.pc??null,name:g.names[i],phone:s.phone||null})
    })
    r.pending={members,aiLevel:g.aiLevel,solo:!!g.solo,id:g.id,n:g.n,s:g.s,at:now,one:!!g.one,coop:g.coop,rank:r.rank&&!g.invalid,status}
    g.status='결과 저장 중'
@@ -247,7 +308,7 @@ export class Rink {
   const admin=!!this.env.RINK_ADMIN&&b.key===this.env.RINK_ADMIN
   const seated=typeof b.token==='string'&&r.seats.some(s=>s&&s.token===b.token)
   if(!admin&&!b.token)return answer({error:'관리자 키를 확인하세요.'},403)
-  if(!admin&&!['register','ready','key','poll','leave'].includes(b.op))return answer({error:'권한 없음'},403)
+  if(!admin&&!['register','ready','key','poll','leave','captainName'].includes(b.op))return answer({error:'권한 없음'},403)
   p.last=now
   if(!admin&&!seated&&b.op!=='register'&&!r.waiting.some(s=>s.token===b.token))return answer({error:'등록이 해제되었습니다.'},409)
   if(!admin&&b.op==="key"&&p.token!==b.token)return
@@ -258,6 +319,7 @@ export class Rink {
   const before=r.g.mode
   const error=act(r,b,admin,now)
   if(error)return answer({error},409)
+  if(admin&&deviceOK(b.device))p.device=b.device
   p.admin=admin;p.token=admin?null:b.token
   if(b.op!=='key')answer(report(r,admin,p,now))
   this.commit(before,!['poll','key'].includes(b.op),now)

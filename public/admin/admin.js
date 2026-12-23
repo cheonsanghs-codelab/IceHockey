@@ -1,3 +1,4 @@
+let captainSig=''
 let clockGame=null
 let waitHTML='',namesSig=''
 let modeProtocol=false,lastResult=''
@@ -21,11 +22,12 @@ function difficulty(g){
 function numberText(value){
  return value?value.replace(/^(01\d)(\d{3,4})(\d{4})$/,'$1-$2-$3'):'미기록'
 }
+const pcLabel=n=>Number.isInteger(n)?'PC-'+String(n).padStart(2,'0'):'미지정'
 function teamRecord(r,i){
  const team='<b>'+r.n[i]+'</b>'
  if(!r.members)return team+'<br><small>팀원 미기록</small>'
  if((r.solo||r.coop)&&i===1)return team+'<br><small>AI</small>'
- return team+r.members[i].map(m=>'<div class="member">'+m.name+'<span>'+numberText(m.phone)+'</span></div>').join('')
+ return team+r.members[i].map(m=>'<div class="member">'+m.name+' · '+pcLabel(m.pc)+'<span>'+numberText(m.phone)+'</span></div>').join('')
 }
 let historyVersion=0,deleting=false
 async function historyList(){
@@ -96,18 +98,33 @@ function render(d){
   $('blueName').value=g.n[0];$('redName').value=g.n[1];namesSig=namesKey
  }
  $('teamNames').hidden=!lobby
+ $('captains').hidden=!lobby
+ const captains=d.captains||[0,0],pcs=d.pcs||[],size=g.one?1:2
+ const stamp=JSON.stringify([captains,pcs,d.variant,d.pcAuto,seats.map(s=>s?.pc)])
+ if(lobby&&stamp!==captainSig){
+  for(const [side,id] of ['bluePC','redPC'].entries()){
+   const select=$(id)
+   select.disabled=!!(side&&(g.solo||g.coop))
+   select.innerHTML='<option value="0">'+(select.disabled?'AI 팀':'미지정')+'</option>'+pcs.filter(pc=>{
+    const pos=seats.findIndex(s=>s?.pc===pc)
+    return (pos<0||Math.floor(pos/size)===side)&&(!d.pcAuto||(pc<=seats.length&&Math.floor((pc-1)/size)===side))
+   }).map(pc=>'<option value="'+pc+'">'+pcLabel(pc)+'</option>').join('')
+   select.value=String(captains[side])
+  }
+  captainSig=stamp
+ }
  map(g)
  const team=i=>i<(g.one?1:2)?'청팀':'홍팀'
  const list=d.list||[]
  $('waitCount').textContent=list.length+'명'
- const html=list.map(x=>'<article><b>'+x.name+'</b> · '+x.last4+' <small>'+(x.online?'접속 중':'연결 끊김')+'</small><nav>'+
+ const html=list.map(x=>'<article><b>'+(x.pc&&captains.includes(x.pc)?(captains[0]===x.pc?'청팀 팀장 · ':'홍팀 팀장 · '):'')+pcLabel(x.pc)+' · '+x.name+'</b> · '+x.last4+' <small>'+(x.online?'접속 중':'연결 끊김')+'</small><nav>'+
  ['청팀','홍팀'].map((label,t)=>{
   const index=seats.findIndex((s,i)=>!s&&team(i)===label)
   if((g.solo||g.coop)&&t)return ''
-  return '<button class="'+(t?'red':'blue')+'" data-uid="'+x.uid+'" data-index="'+index+'" '+(!x.online||!lobby||index<0?'disabled':'')+'>'+label+' 배정</button>'
+  return '<button class="'+(t?'red':'blue')+'" data-uid="'+x.uid+'" data-index="'+index+'" '+(!x.online||!lobby||index<0||x.pc&&captains[1-t]===x.pc?'disabled':'')+'>'+label+' 배정</button>'
  }).join('')+'<button data-uid="'+x.uid+'">제외</button></nav></article>').join('')||'<p>배정 대기자가 없습니다.</p>'
  if(html!==waitHTML){$('waitList').innerHTML=html;waitHTML=html}
- let st=g.names.map((v,i)=>'<div><b style="color:'+(team(i)==='청팀'?'#7bbaff':'#ff8794')+'">'+team(i)+'</b>'+(v||'빈 자리')+(seats[i]?.last4?' · '+seats[i].last4:'')+'<span>'+(i>=seats.length?'AI':!seats[i]?'대기':!seats[i].online?'연결 끊김':seats[i].ready?'준비 완료':'접속')+'</span>'+(seats[i]&&!active?'<button data-seat="'+i+'">'+(lobby?'배정 취소':'퇴장')+'</button>':'')+'</div>').join('')
+ let st=g.names.map((v,i)=>'<div><b style="color:'+(team(i)==='청팀'?'#7bbaff':'#ff8794')+'">'+team(i)+'</b>'+(seats[i]?.captain?' ★ 팀장 · ':'')+(v||'빈 자리')+(seats[i]?' · '+pcLabel(seats[i].pc):'')+(seats[i]?.last4?' · '+seats[i].last4:'')+'<span>'+(i>=seats.length?'AI':!seats[i]?'대기':!seats[i].online?'연결 끊김':seats[i].ready?'준비 완료':'접속')+'</span>'+(seats[i]&&!active?'<button data-seat="'+i+'">'+(lobby?'배정 취소':'퇴장')+'</button>':'')+'</div>').join('')
  if(st!==seatHTML){$('seats').innerHTML=st;seatHTML=st}
  for(let [k,v] of Object.entries({start:lobby&&full,pause:['count','goal','play'].includes(g.mode),resume:['paused','disconnect'].includes(g.mode)&&full,finish:active,void:active,next:!active}))$(k).disabled=!v
  const current=active?g.id:null
@@ -115,8 +132,10 @@ function render(d){
  clockGame=current
  $('timeControls').hidden=!active
  for(const [id,step] of timeSteps)$(id).disabled=!active||(step<0?g.t+step<=0:g.t>=600)
- const config=[d.variant,d.time,d.rank,d.auto,d.difficulty,g.skin].join()
- if(sig!==config){$('skin').value=g.skin??'classic';$('difficulty').value=d.difficulty??'random';$('mode').value=d.variant||'';$('time').value=d.time;$('rank').value=d.rank?'yes':'no';$('auto').value=d.auto?'yes':'no';sig=config}
+ $('pcCurrent').textContent=pcLabel(d.thisPC)
+ $('pcClear').disabled=!d.thisPC
+ const config=[d.pcAuto,d.variant,d.time,d.rank,d.auto,d.difficulty,g.skin].join()
+ if(sig!==config){$('pcAuto').value=d.pcAuto?'auto':'manual';$('skin').value=g.skin??'classic';$('difficulty').value=d.difficulty??'random';$('mode').value=d.variant||'';$('time').value=d.time;$('rank').value=d.rank?'yes':'no';$('auto').value=d.auto?'yes':'no';sig=config}
  const occupied=!lobby||seats.some(Boolean)
  const locked=occupied||!modeProtocol
  for(let f of $('settings').elements)f.disabled=locked
@@ -130,7 +149,8 @@ async function run(){
  running=true;let job=queue.shift()||{op:'poll'},ms=1100
  try{
  const start=performance.now()
- const d=await link.call({key,...job})
+ const d=await link.call({key,device:deviceId(),...job})
+ if(job.op==='bindPC')$('pcStatus').textContent=d.error||(d.thisPC?pcLabel(d.thisPC)+' 저장 완료 · 참가 전 로그아웃하세요.':'번호가 해제되었습니다.')
  if(d.status===403){key='';$('loginErr').textContent=d.error;return}
  if(d.error){msg(d.error);return}
  $('auth').hidden=true;$('desk').hidden=$('logout').hidden=false
@@ -158,6 +178,18 @@ $('clockForm').onsubmit=e=>{
  if(clockGame===null||!Number.isInteger(seconds)||seconds<1||seconds>600)return msg('1~600초로 입력하세요.')
  action('changeTime',{id:clockGame,kind:'set',seconds})
 }
+function bindPC(pc,replace=false){
+ if(!deviceId())return $('pcStatus').textContent='브라우저 저장소를 사용할 수 없습니다.'
+ $('pcStatus').textContent='저장 중…'
+ action('bindPC',{pc,replace})
+}
+$('pcForm').onsubmit=e=>{e.preventDefault();bindPC(Number($('pcNumber').value))}
+$('pcClear').onclick=()=>{if(confirm('이 브라우저의 PC 번호를 해제할까요?'))bindPC(0)}
+$('pcMove').onclick=()=>{
+ if(!$('pcForm').reportValidity())return
+ const pc=Number($('pcNumber').value)
+ if(confirm(pcLabel(pc)+'의 기존 연결을 해제하고 이 브라우저로 이전할까요?'))bindPC(pc,true)
+}
 $('auth').onsubmit=e=>{e.preventDefault();key=$('pass').value.trim();$('pass').value='';run()}
 $('logout').onclick=()=>location.reload()
 function syncSettings(locked){
@@ -172,11 +204,15 @@ $('settings').onsubmit=e=>{
  e.preventDefault()
  const variant=$('mode').value
  if(!modeProtocol||!['solo','one','coop','duel'].includes(variant))return msg('운영실과 서버를 함께 업데이트하세요.')
- action('setup',{variant,skin:$('skin').value,difficulty:$('difficulty').value,time:Number($('time').value),auto:$('auto').value==='yes',rank:$('rank').value==='yes'})
+ action('setup',{variant,pcAuto:$('pcAuto').value==='auto',skin:$('skin').value,difficulty:$('difficulty').value,time:Number($('time').value),auto:$('auto').value==='yes',rank:$('rank').value==='yes'})
 }
 for(let op of ['start','pause','resume','finish','void','next'])$(op).onclick=()=>{
  if(['finish','void','next'].includes(op)&&!confirm(({finish:'현재 점수로 경기를 종료할까요?',void:'기록을 순위에서 제외하고 종료할까요?',next:'배정된 참가자를 내보낼까요? 대기 명단은 유지됩니다.'})[op]))return
  action(op)
+}
+$('captains').onsubmit=e=>{
+ e.preventDefault()
+ action('captains',{bluePC:Number($('bluePC').value),redPC:Number($('redPC').value)})
 }
 $('teamNames').onsubmit=e=>{e.preventDefault();action('names',{blue:$('blueName').value,red:$('redName').value})}
 $('waitList').onclick=e=>{
@@ -193,12 +229,12 @@ $('seats').onclick=e=>{
 }
 function historyCSV(rows){
  const header=['경기','종료시각(UTC)','청팀','청팀득점','홍팀','홍팀득점','상태']
- for(const team of ['청팀','홍팀'])for(const i of [1,2])header.push(team+i+' 닉네임',team+i+' 전화번호')
+ for(const team of ['청팀','홍팀'])for(const i of [1,2])header.push(team+i+' 닉네임',team+i+' 전화번호',team+i+' PC 번호')
  const lines=rows.map(r=>{
   const values=[r.id,new Date(r.at).toISOString(),r.n[0],r.s[0],r.n[1],r.s[1],r.status]
   for(const i of [0,1])for(const j of [0,1]){
    const m=r.members?.[i]?.[j]
-   values.push(m?.name??(!r.members?'미기록':(r.coop||r.solo&&j===0)&&i===1?'AI':''),m?numberText(m.phone):'')
+   values.push(m?.name??(!r.members?'미기록':(r.coop||r.solo&&j===0)&&i===1?'AI':''),m?numberText(m.phone):'',m?pcLabel(m.pc):'')
   }
   return values
  })

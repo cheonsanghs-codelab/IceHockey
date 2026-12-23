@@ -101,6 +101,7 @@ for(const page of ['index','admin']){
  console.log('PASS fullscreen enter, restore and sizing')
  }
  if(page==='admin'){
+ assert(vm.runInContext("historyCSV([{id:1,at:0,n:[1,2],s:[0,0],members:[[{name:1,pc:3}],[]]}]).includes('PC-03')",context))
  const rec={id:42,at:0,n:['Blue','Red'],s:[1,2],status:'OK',members:[[{name:'test',phone:'01000001234'}],[]]}
  context.rec=rec
  assert(vm.runInContext("historyCSV([rec]).includes('010-0000-1234')&&teamRecord(rec,0).includes('010-0000-1234')&&teamRecord({...rec,members:null},0).includes('미기록')",context))
@@ -135,6 +136,16 @@ for(const page of ['index','admin']){
  assert(els.get('signup').hidden&&!els.get('waiting').hidden)
  vm.runInContext("renderState({me:1,g:{...game(120,true),mode:'lobby',names:['first','test']},seats:[{},{}]})",context)
  assert(els.get('who').textContent.includes('홍팀'))
+ assert(els.get('captainForm').hidden)
+ const cap="renderState({me:1,g:{...game(120,true),mode:'lobby',names:['first','test']},seats:[{},{captain:true}]})"
+ vm.runInContext(cap,context)
+ assert(!els.get('captainForm').hidden)
+ els.get('myTeam').value='홍팀테스트'
+ vm.runInContext(cap,context)
+ assert.equal(els.get('myTeam').value,'홍팀테스트')
+ vm.runInContext("command=(op,data)=>{window.rename=[op,data.name]}",context)
+ els.get('captainForm').onsubmit({preventDefault(){}})
+ assert.equal(context.rename.join(','),'captainName,홍팀테스트')
  assert(!html.includes('초대 코드')&&!html.includes('choices'))
  assert(!/✦ CODELAB|소리 켜짐|전체 화면|<footer/.test(html))
  assert(!html.includes('/admin')&&html.includes('참가자 정보'))

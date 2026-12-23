@@ -568,7 +568,7 @@ let lastInput='',retryKeys=false
 let lastSync=0,inRoom=false,seq=Date.now()*1000,busy=false,timer,queued=[],ready=false,token=sessionStorage.iceToken||crypto.randomUUID()
 sessionStorage.iceToken=token
 $('panel').hidden=true
-$('panel').innerHTML='<span id="who"></span><button id="rdy">준비</button><button id="leave">나가기</button>'
+$('panel').innerHTML='<span id="who"></span><form id="captainForm" hidden><label><b id="captainLabel"></b> <input id="myTeam" maxlength="12" required aria-label="팀명"></label> <button>팀명 저장</button></form><button id="rdy">준비</button><button id="leave">나가기</button>'
 function warning(s){$(online?'msg':'warn').textContent=s}
 async function request(body){
  return link.call({...body,token})
@@ -592,7 +592,7 @@ $('gate').onsubmit=async e=>{
 async function register(phone){
  $('register').disabled=true;warning('')
  try{
- const d=await request({op:'register',name:$('name').value,phone,skin:g.skin})
+ const d=await request({op:'register',device:deviceId(),name:$('name').value,phone,skin:g.skin})
  if(d.error)return warning(d.error)
  $('phone').value=''
  enter(d)
@@ -604,8 +604,14 @@ function enter(d){
  inRoom=true;sessionStorage.iceSeat='1'
  renderState(d);schedule(0)
 }
+let captainState=''
+$('captainForm').onsubmit=e=>{
+ e.preventDefault()
+ if(!$('captainForm').hidden)command('captainName',{name:$('myTeam').value.trim()})
+}
 function renderState(d){
  if(d.waiting){
+  captainState='';$('captainForm').hidden=true
   if(online){g=game();keys={};lastInput=''}
   online=false;home=true;me=-1;lost=false
   previewSkin(d.skin??sessionStorage.iceSkin)
@@ -621,10 +627,19 @@ function renderState(d){
  const lobby=['lobby','end'].includes(g.mode)
  me=d.me
  if(g.mode!=='play')lastInput=''
+ const side=me<teamSize(g)?0:1
+ const canName=g.mode==='lobby'&&d.seats[me].captain
+ $('captainForm').hidden=!canName
+ const stamp=canName?side+':'+g.n[side]:''
+ if(canName&&stamp!==captainState){
+  $('captainLabel').textContent=side?'홍팀 팀장':'청팀 팀장'
+  $('myTeam').value=g.n[side]
+ }
+ captainState=stamp
  ready=d.seats[me].ready
  if($('panel').hidden===lobby)$('panel').hidden=!lobby
  if(lobby){
- $('who').textContent=g.solo?'싱글플레이 1vs1　'+g.names[0]+' vs '+g.names[1]:(me<teamSize(g)?'청팀':'홍팀')+' · '+g.names[me]+'  /  '+g.names.slice(0,d.seats.length).map((name,i)=>(name||'대기 중')+(d.seats[i]?.ready?' ✓':'')).join(' · ')+'  ('+d.seats.filter(s=>s?.ready).length+'/'+d.seats.length+')'
+ $('who').textContent=g.solo?'싱글플레이 1vs1　'+g.names[0]+' vs '+g.names[1]:(me<teamSize(g)?'청팀':'홍팀')+' · '+g.names[me]+'  /  '+g.names.slice(0,d.seats.length).map((name,i)=>(name||'대기 중')+(d.seats[i]?.captain?' ★':'')+(d.seats[i]?.ready?' ✓':'')).join(' · ')+'  ('+d.seats.filter(s=>s?.ready).length+'/'+d.seats.length+')'
  $('rdy').textContent=ready?'준비 취소':g.mode==='end'?'재경기 준비':'준비 (Enter)'
  $('rdy').hidden=!d.auto&&g.mode==='end'
  }
@@ -641,7 +656,7 @@ function command(op,data={}){
   if(!retryKeys)lastInput=signature
   return
  }
- queued.push({op,ready:!ready,id:g.id})
+ queued.push({op,...data,ready:!ready,id:g.id})
  if(!busy)schedule(0)
 }
 $('rdy').onclick=()=>{$('rdy').blur();command('ready')}
@@ -653,7 +668,7 @@ async function poll(){
  try{
  const d=await request({...job,seq:++seq})
  if(d.error){
- if(d.error.includes('해제'))return exitRoom()
+ if(d.error==='등록이 해제되었습니다.'||d.error==='좌석이 해제되었습니다.')return exitRoom()
  warning(d.error)
  }else{
  warning('');renderState(d);if(g.mode==='play'){lastInput='';sendKeys()}
