@@ -58,8 +58,22 @@ html.rink-full main{position:relative;min-width:0;width:min(100vw,calc(100dvh * 
 .skinPick input:focus-visible+span{outline:2px solid white;outline-offset:2px}
 @container(max-width:1000px){.skinPick{font-size:13px;gap:5px}}
 @container(max-width:980px){#gate{position:relative;left:auto;top:auto;transform:none;margin:12px auto;width:min(94%,480px)}}
+
+#rules{width:min(640px,94vw);padding:0;max-height:90dvh;overflow:hidden}
+#rules[open]{display:flex;flex-direction:column}
+.rulesBody{overflow:auto;padding:22px 24px;word-break:keep-all;line-height:1.6;font-size:15px}
+.rulesBody h2{margin:0;color:#ffdf54}
+#rulesMode{color:#a6dffb;margin:6px 0 14px}
+.rulesBody ol{padding:0 0 0 24px;margin:0}
+.rulesBody li{color:#c8daf0;margin-top:12px}
+.rulesBody strong{display:block;color:white}
+.rulesBody li::marker{font-weight:800;color:#83ebff}
+.rulesActions{display:flex;gap:8px;flex-wrap:wrap;padding:14px;border-top:1px solid #375b81}
+.rulesActions button{padding:11px 9px}
+#agree{flex:1;background:#ffdf54;color:#0a2147}
+#exitTest{color:#ffdf54;border-color:#ffdf54}
 </style>
-<main><header>
+<main><header><button id="exitTest" hidden>테스트 종료</button>
 <button id="guide" aria-haspopup="dialog" aria-controls="controls">도움말</button>
 </header>
 <div id="panel"></div><div id="msg"></div>
@@ -72,6 +86,20 @@ html.rink-full main{position:relative;min-width:0;width:min(100vw,calc(100dvh * 
 <button id="register">참가 신청<svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><path fill="currentColor" d="M0 0h4v2h2v2h2v2h2v2H8v2H6v2H4v2H0v-2h2v-2h2V8h2V6H4V4H2V2H0z"/></svg></button></div>
 <div id="waiting" hidden><strong id="waitingName"></strong><p>운영자가 팀을 배정하면 자동으로 입장합니다.</p><button id="cancelWait" type="button">신청 취소</button></div>
 <div id="warn" role="alert"></div></form></section>
+<dialog id="rules" aria-labelledby="rulesTitle">
+<div class="rulesBody" tabindex="0" autofocus>
+<h2 id="rulesTitle">경기 전 이용 수칙</h2>
+<p id="rulesMode"></p>
+<ol>
+<li><strong>노트북과 책상을 내려치지 마세요.</strong> 득점하거나 패배해도 주먹이나 손바닥으로 기기와 책상을 치는 행동(샷건)은 금지합니다. 화면을 밀거나 덮개를 세게 닫지 마세요.</li>
+<li><strong>키보드는 가볍게 눌러 주세요.</strong> 키를 주먹으로 치거나 손톱으로 키캡을 들어 올리지 마세요. 슛의 세기는 스페이스바를 누르는 시간으로 결정됩니다. 세게 누를 필요가 없습니다.</li>
+<li><strong>장비를 옮기거나 선을 뽑지 마세요.</strong> 노트북 위치나 화면 각도 조절이 필요하면 운영자에게 요청하세요. 충전기, USB, 네트워크 연결선을 직접 분리하거나 다른 장치를 연결하지 마세요.</li>
+<li><strong>음식과 음료는 장비에서 멀리 두세요.</strong> 뚜껑이 있는 음료도 게임 책상에 올리지 마세요. 손을 깨끗이 닦고 물기를 말린 뒤 조작하세요.</li>
+<li><strong>다른 참가자의 경기를 존중해 주세요.</strong> 욕설, 고성, 상대방 조롱, 시야 가리기, 다른 사람의 키보드나 의자를 건드리는 행동은 금지합니다. 판정에 이의가 있으면 운영자에게 알려 주세요.</li>
+<li><strong>장비에 이상이 생기면 즉시 조작을 멈추세요.</strong> 키가 빠지거나 화면이 멈추면 자리를 지키고 운영자에게 증상을 알려 주세요. 임의로 수리하거나 재부팅하지 마세요. 액체를 쏟았거나 연기·타는 냄새가 나면 기기와 전선에 손대지 말고 안전한 곳으로 물러나 즉시 운영자를 부르세요.</li>
+</ol></div>
+<div class="rulesActions"><button id="decline" type="button">돌아가기</button><button id="agree" type="button">수칙을 읽고 동의합니다</button></div>
+</dialog>
 <dialog id="controls" aria-labelledby="guideTitle"><h2 id="guideTitle">조작 방법</h2>
 <div id="help"><span><kbd>WASD</kbd> 또는 <kbd>↑ ← ↓ →</kbd>　이동 · 조준</span>
 <span>8방향 이동 · 반대 방향을 동시에 누르면 나중에 누른 방향이 우선됩니다.</span>

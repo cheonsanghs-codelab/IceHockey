@@ -3,6 +3,7 @@ import {moveKeys,game,input,tick,power,FIELD,teamSize,clamp,MAX_SHOT} from './en
 // Canvas rendering, controls and help
 const $=id=>document.getElementById(id),navy='#10234b',white='#ffffff',yellow='#ffe34e',blue='#1364e6',red='#ef394c'
 let ctx=$('ice').getContext('2d')
+let testing=false,testNumber=0
 let g=game(),me=0,home=true,online=false,cam=(FIELD.width-1280)/2,keys={},lost=false
 const controls=$('controls')
 
@@ -474,7 +475,7 @@ const homeX=[300,144,980,1136],homeY=[505,563,505,563]
 let bg,prevMode='',last=performance.now(),acc=0
 function draw(now){
  let elapsed=Math.min(.2,(now-last)/1000);last=now
- if(online&&!lost&&now-lastSync<180&&!home&&(g.mode==='play'||g.mode==='count'||g.mode==='goal')){acc+=elapsed;while(acc>=1/60){tick(g,g.coop||g.solo);acc-=1/60}}
+ if((testing||(online&&!lost&&now-lastSync<180))&&!home&&(g.mode==='play'||g.mode==='count'||g.mode==='goal')){acc+=elapsed;while(acc>=1/60){tick(g,g.coop||g.solo);acc-=1/60}}
 
  clock=now
  if(home){anim.length=parts.length=marks.length=ghosts.length=0;shake=0;fxMode=''}else animate(elapsed)
@@ -521,6 +522,7 @@ function draw(now){
  let title=lost?'서버 재연결 중':({count:Math.ceil(g.wait),goal:g.n[g.scored]+'  GOAL!',paused:'일시정지',disconnect:'좌석 재접속 대기',lobby:'경기 준비 중',end:tie?'무승부':me<0?g.n[winner]+' 승리':winner===Math.floor(me/teamSize(g))?'승리!':'패배'})[g.mode]
  if(title){
  rect(232,277,816,end?240:130,'#081939ed');txt(title,640,363,58,yellow,766)
+ if(end&&testing)txt('Enter로 다시 테스트',640,553,20,navy)
  if(end&&online&&window.autoReady)txt(g.solo?'Enter를 누르면 AI와 재경기가 시작됩니다':'모두 Enter를 누르면 재경기가 시작됩니다',640,553,20,navy)
  if(end){txt(g.names.slice(0,teamSize(g)).join(' · ')+'   '+g.s.join(' : ')+'   '+g.names.slice(teamSize(g)).join(' · '),640,430,26,white,780);txt(g.status||'연습 경기 · 순위 미등록',640,480,20)}
  if(g.mode==='goal')for(let i=0;i<80;i++)rect(i*61%1280,(now*.25+i*131)%720,9,14,[white,yellow,red,blue][i%4])
@@ -531,7 +533,7 @@ function draw(now){
 }
 function sendKeys(){
  const k=moveKeys(keys)
- if(!online||lost||me<0||g.mode!=='play')return
+ if((!online&&!testing)||lost||me<0||g.mode!=='play')return
  const current=g.a[me].k
  if(current[0]!==k[0]||current[1]!==k[1]||current[2]!==k[2])input(g,me,k)
  command('key',{k})
@@ -545,7 +547,8 @@ for(let type of ['keydown','keyup'])addEventListener(type,e=>{
  if(controls.open||e.target.closest('button,a')&&['Space','Enter'].includes(e.code))return
  if(e.target.closest('button')&&e.code==='Enter'||e.target.closest("form")||e.target.tagName==="INPUT"||e.repeat)return
  if(type!=='keydown')return
- if(!online)return
+ if(testing&&e.code==='Enter'&&g.mode==='end'){startTest();return}
+ if(!online&&!testing)return
  if(e.code==='Enter'){if(me>=0)command('ready');return}
  if(!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))return
  e.preventDefault()
@@ -581,9 +584,12 @@ previewSkin(sessionStorage.iceSkin)
 for(const skin of ['classic','winter'])$(skin).onchange=()=>{if($(skin).checked)previewSkin(skin)}
 $('gate').onsubmit=async e=>{
  e.preventDefault()
- if(inRoom||$('register').disabled)return
+ if(testing||inRoom||restoring||$('register').disabled)return
  const phone=$('phone').value.replace(/[ -]/g,'')
  if(!/^01[016789]\d{7,8}$/.test(phone))return warning('휴대전화 번호를 확인하세요.')
+ askRules('register',()=>register(phone))
+}
+async function register(phone){
  $('register').disabled=true;warning('')
  try{
  const d=await request({op:'register',name:$('name').value,phone,skin:g.skin})
@@ -656,4 +662,43 @@ async function poll(){
  }catch{lost=true;warning('서버에 다시 연결하는 중입니다.');lastInput=''}
  finally{busy=false;schedule(queued.length?5:delay)}
 }
-if(sessionStorage.iceSeat)request({op:'poll'}).then(d=>{if(d.g||d.waiting)enter(d);else sessionStorage.removeItem('iceSeat')}).catch(()=>warning('연결 후 새로고침하세요.'))
+const rules=$('rules')
+let pending=null,restoring=!!sessionStorage.iceSeat
+function askRules(mode,proceed){
+ if(rules.open||pending)return
+ pending=proceed
+ $('rulesMode').textContent=mode==='test'?'테스트 모드 · AI와 1대1로 진행하며 경기 기록은 저장되지 않습니다.':'동의하면 참가 신청을 전송합니다.'
+ rules.showModal()
+ rules.querySelector?.('.rulesBody').scrollTo(0,0)
+}
+rules.onclose=()=>{if(!rules.open)pending=null}
+$('decline').onclick=()=>{pending=null;rules.close()}
+$('agree').onclick=()=>{
+ if(!rules.open||!pending)return
+ const proceed=pending
+ pending=null;rules.close();proceed()
+}
+$('ice').onclick=e=>{
+ if(!home||testing||inRoom||restoring||$('register').disabled)return
+ const box=$('ice').getBoundingClientRect()
+ const x=(e.clientX-box.left)*1280/box.width,y=(e.clientY-box.top)*720/box.height
+ // The H is a slanted 5 by 7 pixel glyph following ICE.
+ const left=531+3*(6-clamp(Math.floor((y-92)/17),0,6))
+ if(y>=85&&y<=222&&x>=left-6&&x<=left+76)askRules('test',startTest)
+}
+function startTest(){
+ if(inRoom||restoring||online)return
+ testing=true;home=false;me=0;lost=false;keys={};acc=0;last=performance.now();cam=(FIELD.width-1280)/2
+ const skin=g.skin
+ g=game(120,true,true)
+ Object.assign(g,{solo:true,skin,id:--testNumber,n:['테스트','AI'],names:['테스트','AI'],status:'테스트 모드 · 기록 미저장'})
+ $('gate').hidden=true;$('exitTest').hidden=false
+ $('phone').value=$('name').value=''
+ document.activeElement?.blur()
+}
+$('exitTest').onclick=()=>{
+ if(!testing)return
+ testing=false;home=true;keys={};acc=0;g=game();previewSkin(sessionStorage.iceSkin)
+ $('exitTest').hidden=true;$('gate').hidden=false;warning('')
+}
+if(restoring)request({op:'poll'}).then(d=>{if(d.g||d.waiting)enter(d);else sessionStorage.removeItem('iceSeat')}).catch(()=>warning('연결 후 새로고침하세요.')).finally(()=>{restoring=false})

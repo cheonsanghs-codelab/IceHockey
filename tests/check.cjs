@@ -18,6 +18,35 @@ for(const page of ['index','admin']){
  }
  if(cb)cb(performance.now())
  if(page==='index'){
+ const callUI=s=>vm.runInContext(s,context)
+ els.get('ice').getBoundingClientRect=()=>({left:20,top:30,width:640,height:360})
+ const clickLogo=x=>els.get('ice').onclick({clientX:20+x/2,clientY:105})
+ const rules=els.get('rules')
+ callUI('var originalCall=link.call, requests=[];link.call=data=>{requests.push(data);return new Promise(()=>{})}')
+ clickLogo(480);assert(!rules.open)
+ clickLogo(570);assert(rules.open);assert(!callUI('testing'))
+ els.get('decline').click();assert(!callUI('testing'))
+ clickLogo(570);els.get('agree').click()
+ assert(callUI('testing&&g.solo&&g.a.length===2&&!inRoom&&g.t===120'))
+ for(let n=0;n<20;n++)callUI('draw(last+180)')
+ assert(callUI("g.mode==='play'&&g.t<120"))
+ callUI('keys={KeyD:1};sendKeys();draw(last+20)')
+ assert(callUI('g.a[0].u>0'))
+ callUI("g.t=.001;draw(last+50)")
+ assert(callUI("g.mode==='end'"))
+ assert.equal(callUI('requests.length'),0)
+ els.get('exitTest').click()
+ assert(callUI('home&&!testing&&!inRoom'))
+ els.get('phone').value='01000000000';els.get('name').value='test'
+ const submit=()=>els.get('gate').onsubmit({preventDefault(){}})
+ submit();assert(rules.open);assert.equal(callUI('requests.length'),0)
+ rules.close();assert.equal(callUI('requests.length'),0)
+ submit();els.get('agree').click()
+ assert.equal(callUI('requests.length'),1)
+ assert.equal(callUI('requests[0].op'),'register')
+ callUI('link.call=originalCall')
+ els.get('register').disabled=false
+ console.log('PASS H hit area, consent, cancel, offline AI, movement, exit and registration')
   for(const choice of ['winter','classic','winter']){
    els.get(choice).checked=true
    els.get(choice).onchange()
