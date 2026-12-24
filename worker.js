@@ -232,6 +232,13 @@ export class Rink {
   const [client,ws]=Object.values(new WebSocketPair())
   ws.accept()
   this.attach(ws)
+  // Only the private Durable Object binding can request this path.
+  if(new URL(req.url).pathname==='/spectate'){
+   const peer=this.peers.get(ws)
+   peer.view=true
+   peer.expiry=Number(req.headers.get('X-View-Until'))||0
+   this.view(ws)
+  }
   if(!this.timer)this.timer=setInterval(()=>this.step(),25)
   return new Response(null,{status:101,webSocket:client})
  }
@@ -257,10 +264,15 @@ export class Rink {
  send(ws,data){
   try{ws.send(JSON.stringify(data))}catch{this.drop(ws)}
  }
+ view(ws){
+  const {n,s,t,one,mode,a,p}=this.r.g
+  this.send(ws,{n,s,t,one,mode,a:a.map(({i,x,y})=>({i,x,y})),p:{x:p.x,y:p.y}})
+ }
  broadcast(){
   const now=Date.now()
   this.lastPush=now
   for(const [ws,p] of this.peers){
+   if(p.view){this.view(ws);continue}
    if(!p.admin&&!p.token)continue
    if(!p.admin&&this.r.waiting.some(x=>x.token===p.token)){
     if(p.waiting)continue
@@ -273,7 +285,7 @@ export class Rink {
  }
  step(force=false){
   const now=Date.now(),r=this.r,prev=r.g.mode
-  for(const [ws,p] of this.peers)if(now-p.last>12000)this.drop(ws)
+  for(const [ws,p] of this.peers)if(now-p.last>12000||(p.view&&now>=p.expiry))this.drop(ws)
   if(r.waiting.some(s=>now-s.seen>300000)){
    r.waiting=r.waiting.filter(s=>now-s.seen<=300000);force=true
   }
@@ -302,6 +314,11 @@ export class Rink {
   if(!p)return
   if(now-p.at>=1000){p.at=now;p.count=0}
   if(typeof raw!=='string'||raw.length>2048||++p.count>100)return this.drop(ws)
+  if(p.view){
+   if(raw==='ping')p.last=now
+   else this.drop(ws)
+   return
+  }
   const b=JSON.parse(raw)
   const answer=(data,status=200)=>this.send(ws,{...data,rid:b.rid,status})
   if(!this.env.RINK_ADMIN)return answer({error:'서버에 RINK_ADMIN 설정이 필요합니다.'},403)
